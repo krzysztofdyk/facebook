@@ -11,7 +11,6 @@ import java.util.List;
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/api/accounts")
-@CrossOrigin(origins = "http://localhost:8080", maxAge = 3600)
 public class AccountController {
 
     private final AccountService accountService;
