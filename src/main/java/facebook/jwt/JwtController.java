@@ -1,6 +1,5 @@
 package facebook.jwt;
 
-import facebook.account.Account;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.CrossOrigin;
@@ -18,14 +17,8 @@ public class JwtController {
     private AuthenticationService authenticationService;
 
     @PostMapping("/authenticate")
-    public JwtResponse authenticate(@RequestBody JwtRequest jwtRequest) throws Exception {
+    public JwtResponse authenticate(@RequestBody JwtRequest jwtRequest) {
         log.info("User {} tries to log in.", jwtRequest.getLogin());
         return authenticationService.authenticate(jwtRequest);
-    }
-
-    @PostMapping("/logout")
-    public void logout(Account account) throws Exception {
-        log.info("User {} tries to log out.", account.getLogin());
-        //authenticationService.logout(account.getLogin());
     }
 }
