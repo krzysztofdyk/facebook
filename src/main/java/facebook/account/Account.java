@@ -24,6 +24,9 @@ import java.util.List;
 
 @Builder
 @Entity
+@Table(uniqueConstraints = {
+        @UniqueConstraint(name = "uk_account_login", columnNames = "login"),
+        @UniqueConstraint(name = "uk_account_email", columnNames = "email")})
 @Data
 @AllArgsConstructor
 @NoArgsConstructor
@@ -33,7 +36,6 @@ public class Account implements UserDetails {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(unique = true)
     private String login;
 
     @JsonIgnore
@@ -50,7 +52,6 @@ public class Account implements UserDetails {
     @NotNull
     private String lastName;
 
-    @Column(unique = true)
     private String email;
     private String city;
 
