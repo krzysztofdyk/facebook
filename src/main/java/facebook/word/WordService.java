@@ -7,6 +7,8 @@ import facebook.files.FileKind;
 import facebook.files.FileStorage;
 import facebook.files.GeneratedFile;
 import facebook.files.ImageType;
+import facebook.image.Image;
+import facebook.image.ImageRepository;
 import facebook.transfer.Transfer;
 import facebook.transfer.TransferRepository;
 import lombok.AllArgsConstructor;
@@ -37,6 +39,7 @@ public class WordService {
 
     private final AccountRepository accountRepository;
     private final TransferRepository transferRepository;
+    private final ImageRepository imageRepository;
     private final FileStorage fileStorage;
 
     public GeneratedFile createTransferConfirmationReport(Long transferId) {
@@ -125,7 +128,8 @@ public class WordService {
 
     /** The profile is still created when the stored photo cannot be used. */
     private void attachPhoto(XWPFDocument document, Account account) {
-        byte[] content = account.getImage() == null ? null : account.getImage().getImageByte();
+        byte[] content = imageRepository.findFirstByAccount_IdOrderByIdDesc(account.getId())
+                .map(Image::getImageByte).orElse(null);
         ImageType type = ImageType.detect(content);
         if (type == null) {
             return;

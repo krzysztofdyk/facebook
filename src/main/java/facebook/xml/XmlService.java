@@ -17,7 +17,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -37,26 +36,39 @@ public class XmlService {
     }
 
     public GeneratedFile downloadXml(Long xmlId) {
-        GeneratedFile file = fileStorage.save(FileKind.XML, getXml(xmlId).getXmlByte());
+        GeneratedFile file = fileStorage.save(FileKind.XML, getContent(xmlId));
         log.info("XML download finished.");
         return file;
     }
 
+    public void deleteXml(Long xmlId) {
+        if (xmlRepository.deleteXml(xmlId) == 0) {
+            throw notFound();
+        }
+        log.info("XML file {} was deleted.", xmlId);
+    }
+
     /** XmlMapper ignores DTDs and external entities by default, which also covers files stored earlier. */
     public String mapToJson(Long xmlId) throws IOException {
-        JsonNode node = new XmlMapper().readTree(getXml(xmlId).getXmlByte());
+        JsonNode node = new XmlMapper().readTree(getContent(xmlId));
         return new ObjectMapper().writeValueAsString(node);
     }
 
     @Transactional(readOnly = true)
     public List<XmlDtoResponse> findAll() {
-        return xmlRepository.findAll().stream()
-                .map(xml -> XmlDtoResponse.builder().id(xml.getId()).name(xml.getXmlName()).build())
-                .collect(Collectors.toList());
+        return xmlRepository.findAllWithoutContent();
     }
 
-    private Xml getXml(Long xmlId) {
-        return xmlRepository.findById(xmlId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "XML file was not found."));
+    private byte[] getContent(Long xmlId) {
+        byte[] content = xmlRepository.findById(xmlId).orElseThrow(XmlService::notFound).getXmlByte();
+        if (content == null) {
+            log.warn("XML file {} has no content. Was db/manual/05_migrate_files.sql run?", xmlId);
+            throw notFound();
+        }
+        return content;
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "XML file was not found.");
     }
 }

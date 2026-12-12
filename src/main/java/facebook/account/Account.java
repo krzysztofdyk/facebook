@@ -6,7 +6,6 @@ import facebook.balance.Money;
 import facebook.enums.AccountRole;
 import facebook.enums.AccountStatus;
 import facebook.enums.KeyStatus;
-import facebook.image.Image;
 import facebook.transfer.Transfer;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
@@ -78,9 +77,6 @@ public class Account implements UserDetails {
 
     @OneToMany(mappedBy = "fromAccount")
     private List<Transfer> transferList;
-
-    @OneToOne(mappedBy = "account")
-    private Image image;
 
     public String getCurrency() {
         return currency == null ? Money.DEFAULT_CURRENCY : currency;

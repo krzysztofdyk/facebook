@@ -2,6 +2,7 @@ package facebook.xml;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
@@ -41,5 +42,11 @@ public class XmlController {
     public String mapToJson(@PathVariable Long xmlId) throws IOException {
         log.info("XML mapping to Json started.");
         return xmlService.mapToJson(xmlId);
+    }
+
+    @DeleteMapping("/{xmlId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteXml(@PathVariable Long xmlId) {
+        xmlService.deleteXml(xmlId);
     }
 }

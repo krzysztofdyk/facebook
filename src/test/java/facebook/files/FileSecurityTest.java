@@ -113,7 +113,7 @@ class FileSecurityTest {
         uploadImage("a.png", onlySignature).andExpect(status().isUnsupportedMediaType());
         uploadImage("a.png", new byte[0]).andExpect(status().isBadRequest());
         uploadImage("a.png", hugeDimensions()).andExpect(status().isUnsupportedMediaType());
-        assertTrue(imageRepository.findByAccount_Id(user.id).isEmpty());
+        assertTrue(imageRepository.findFirstByAccount_IdOrderByIdDesc(user.id).isEmpty());
 
         uploadXml("a.xml", "not xml").andExpect(status().isUnsupportedMediaType());
         uploadXml("a.xml", "<a>").andExpect(status().isUnsupportedMediaType());
@@ -227,7 +227,7 @@ class FileSecurityTest {
 
     private Image onlyImage() {
         // PostgreSQL reads large objects only inside a transaction.
-        return transaction.execute(status -> imageRepository.findByAccount_Id(user.id).orElseThrow());
+        return transaction.execute(status -> imageRepository.findFirstByAccount_IdOrderByIdDesc(user.id).orElseThrow());
     }
 
     private Xml lastXml() {

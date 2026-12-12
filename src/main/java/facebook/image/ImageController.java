@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -48,5 +49,12 @@ public class ImageController {
                     .body(content);
         }
         return ResponseEntity.ok().contentType(type.getMediaType()).body(content);
+    }
+
+    @DeleteMapping("/{imageId}")
+    @PreAuthorize("hasRole('ADMIN') or @access.isOwnImage(#imageId)")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteImage(@PathVariable Long imageId) {
+        imageService.deleteImage(imageId);
     }
 }

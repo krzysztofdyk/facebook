@@ -18,7 +18,7 @@ import java.util.Locale;
 /** Checks uploads by their content. The name and type declared by the client are not trusted. */
 public final class UploadedFiles {
 
-    public static final long MAX_SIZE = 5L * 1024 * 1024;
+    public static final int MAX_SIZE = 5 * 1024 * 1024;
     private static final long MAX_PIXELS = 40_000_000;
     private static final int MAX_XML_DEPTH = 100;
     private static final int MAX_NAME_LENGTH = 100;

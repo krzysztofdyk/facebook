@@ -28,8 +28,8 @@ class PostgresSchemaTest {
                     "SELECT table_name FROM information_schema.tables WHERE table_schema = current_schema() ORDER BY 1", String.class));
             assertEquals("bigint", type(jdbc, "account", "balance"));
             assertEquals("bigint", type(jdbc, "transfer", "amount"));
-            assertEquals("oid", type(jdbc, "image", "image_byte"));
-            assertEquals("oid", type(jdbc, "xml", "xml_byte"));
+            assertEquals("bytea", type(jdbc, "image", "image_data"));
+            assertEquals("bytea", type(jdbc, "xml", "xml_data"));
             assertEquals(List.of("uk_account_email", "uk_account_login", "uk_transfer_idempotency_account_key"), uniques(jdbc));
         });
     }

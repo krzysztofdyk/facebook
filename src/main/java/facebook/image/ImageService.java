@@ -13,7 +13,6 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.io.IOException;
 import java.util.List;
-import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -25,14 +24,14 @@ public class ImageService {
     private final AccountRepository accountRepository;
 
     /**
-     * An account has one image, so a new upload replaces it. A second row would make the account
-     * impossible to load. The account lock keeps parallel uploads from creating two rows.
+     * An account has one image, so a new upload replaces it. The account lock keeps parallel
+     * uploads from creating two rows.
      */
     public void uploadImage(MultipartFile imageFile, Long accountId) throws IOException {
         byte[] content = UploadedFiles.readImage(imageFile);
         Account account = accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found."));
-        Image image = imageRepository.findByAccount_Id(accountId)
+        Image image = imageRepository.findFirstByAccount_IdOrderByIdDesc(accountId)
                 .orElseGet(() -> Image.builder().account(account).build());
         image.setImageByte(content);
         image.setImageName(UploadedFiles.displayName(imageFile));
@@ -42,21 +41,27 @@ public class ImageService {
 
     @Transactional(readOnly = true)
     public byte[] downloadImage(Long imageId) {
-        return imageRepository.findById(imageId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Image was not found."))
-                .getImageByte();
+        byte[] content = imageRepository.findById(imageId).orElseThrow(ImageService::notFound).getImageByte();
+        if (content == null) {
+            log.warn("Image {} has no content. Was db/manual/05_migrate_files.sql run?", imageId);
+            throw notFound();
+        }
+        return content;
+    }
+
+    public void deleteImage(Long imageId) {
+        if (imageRepository.deleteImage(imageId) == 0) {
+            throw notFound();
+        }
+        log.info("Image {} was deleted.", imageId);
     }
 
     @Transactional(readOnly = true)
     public List<ImageDtoResponse> findAll() {
-        return imageRepository.findAll().stream().map(this::mapDto).collect(Collectors.toList());
+        return imageRepository.findAllWithoutContent();
     }
 
-    private ImageDtoResponse mapDto(Image image) {
-        return ImageDtoResponse.builder()
-                .id(image.getId())
-                .accountId(image.getAccount().getId())
-                .imageName(image.getImageName())
-                .build();
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Image was not found.");
     }
 }

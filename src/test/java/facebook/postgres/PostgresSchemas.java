@@ -41,12 +41,14 @@ final class PostgresSchemas {
         startHibernate(schema, jdbc -> { });
     }
 
-    /** Takes away what the version with balance_operation and later ones added. */
+    /** Goes back to the schema from before balance_operation, with files stored as large objects. */
     static void createOld(String schema) throws Exception {
         createCurrent(schema);
         try (Connection connection = PostgresTestDatabase.connect(schema); Statement statement = connection.createStatement()) {
             statement.execute("DROP TABLE balance_operation, transfer_idempotency");
             statement.execute("ALTER TABLE account DROP COLUMN currency, DROP CONSTRAINT uk_account_login, DROP CONSTRAINT uk_account_email");
+            statement.execute("ALTER TABLE image DROP COLUMN image_data, ADD COLUMN image_byte oid");
+            statement.execute("ALTER TABLE xml DROP COLUMN xml_data, ADD COLUMN xml_byte oid");
         }
     }
 
