@@ -9,8 +9,12 @@ import facebook.support.TestUsers;
 import facebook.support.TestUsers.TestUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -21,9 +25,12 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -44,6 +51,8 @@ class ReservationTest {
     private HouseRepository houseRepository;
     @Autowired
     private ReservationRepository reservationRepository;
+    @Autowired
+    private TransactionTemplate transaction;
 
     private TestUser user;
     private TestUser admin;
@@ -182,6 +191,30 @@ class ReservationTest {
         assertEquals(1, Collections.frequency(statuses, 201), statuses.toString());
         assertEquals(7, Collections.frequency(statuses, 409), statuses.toString());
         assertEquals(1, reservationRepository.findAllByAccount_Id(user.id).size());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {true, false})
+    void requestWaitsForAnotherUnfinishedReservationOfTheHouse(boolean edit) throws Exception {
+        long edited = reserve(1, 3);
+        MockHttpServletRequestBuilder request = edit ? put("/api/reservations/{id}", edited)
+                : post("/api/reservations/{a}/{h}", user.id, houseId);
+        ExecutorService executor = Executors.newSingleThreadExecutor();
+        try {
+            Future<Integer> answer = transaction.execute(status -> {
+                House locked = houseRepository.findByIdForUpdate(houseId).orElseThrow();
+                save(locked, 5, 10, 50);
+                reservationRepository.flush();
+                Future<Integer> future = executor.submit(
+                        () -> user.perform(request, dates(6, 8)).andReturn().getResponse().getStatus());
+                assertThrows(TimeoutException.class, () -> future.get(2, TimeUnit.SECONDS));
+                return future;
+            });
+
+            assertEquals(409, answer.get(20, TimeUnit.SECONDS));
+        } finally {
+            executor.shutdownNow();
+        }
     }
 
     @Test
