@@ -6,9 +6,13 @@ import facebook.enums.AccountStatus;
 import facebook.enums.KeyStatus;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import javax.persistence.EntityNotFoundException;
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -20,9 +24,13 @@ import java.util.stream.Collectors;
 @Slf4j
 public class AccountService {
 
+    // BCrypt uses only the first 72 bytes of a password.
+    private static final int MAX_PASSWORD_BYTES = 72;
+
     private final AccountRepository accountRepository;
     private final AccountMapper accountMapper;
     private final EmailService emailService;
+    private final PasswordEncoder passwordEncoder;
 
     public void createAccount(AccountDto accountDto) {
         Account account = createAccountFromDto(accountDto);
@@ -36,10 +44,11 @@ public class AccountService {
     }
 
     private Account createAccountFromDto(AccountDto accountDto) {
+        validatePassword(accountDto.getPassword());
         validateEmail(accountDto.getEmail());
         return Account.builder()
                 .login(accountDto.getLogin())
-                .password(accountDto.getPassword())
+                .password(passwordEncoder.encode(accountDto.getPassword()))
                 .keyStatus(KeyStatus.Active)
                 .firstName(accountDto.getFirstName())
                 .lastName(accountDto.getLastName())
@@ -50,6 +59,15 @@ public class AccountService {
                 .available(true)
                 .balance(100L)
                 .build();
+    }
+
+    private void validatePassword(String password) {
+        if (password == null || password.isBlank()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is required.");
+        }
+        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long.");
+        }
     }
 
     public void validateEmail(String email) {
