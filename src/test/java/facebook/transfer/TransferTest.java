@@ -137,7 +137,7 @@ class TransferTest {
                 .andExpect(content().string("Receiver is inactive."));
         setStatus(receiver, KeyStatus.Active);
         setStatus(sender, KeyStatus.Inactive);
-        send(sender, receiver, "10", "PLN").andExpect(status().isBadRequest());
+        send(sender, receiver, "10", "PLN").andExpect(status().isUnauthorized());
         assertNothingHappened();
     }
 

@@ -8,6 +8,7 @@ import org.springframework.boot.SpringApplication;
 import org.springframework.context.ConfigurableApplicationContext;
 import org.springframework.core.env.Environment;
 import org.springframework.stereotype.Component;
+import org.springframework.web.server.ResponseStatusException;
 
 /**
  * One-off command: start the application with the --init-admin argument. It creates the first
@@ -38,7 +39,7 @@ public class AdminInitCommand implements ApplicationRunner {
                     environment.getProperty("ADMIN_PASSWORD"), environment.getProperty("ADMIN_EMAIL"));
             log.info("First administrator was created. Remove the ADMIN_* variables now.");
             return 0;
-        } catch (IllegalStateException | IllegalArgumentException e) {
+        } catch (IllegalStateException | ResponseStatusException e) {
             log.error("Administrator was not created: {}", e.getMessage());
             return 1;
         }

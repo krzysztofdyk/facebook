@@ -1,6 +1,6 @@
 package facebook.account;
 
-import facebook.balance.BalanceService;
+import facebook.access.AccessService;
 import facebook.balance.Money;
 import facebook.email.EmailService;
 import facebook.enums.AccountRole;
@@ -14,10 +14,10 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
-import java.util.regex.Matcher;
+import java.util.Locale;
+import java.util.Set;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -29,19 +29,22 @@ public class AccountService {
 
     // BCrypt uses only the first 72 bytes of a password.
     private static final int MAX_PASSWORD_BYTES = 72;
-    private static final BigDecimal OPENING_BALANCE = BigDecimal.valueOf(100);
+    // The login is a part of URLs such as /api/accounts/{login}.
+    private static final Pattern LOGIN_PATTERN = Pattern.compile("[\\p{L}\\p{N}._@+-]{3,100}");
+    private static final Set<String> RESERVED_LOGINS = Set.of("me", "xlsx", "admin");
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9+_.-]+@([^@\\s]+)$");
 
     private final AccountRepository accountRepository;
     private final AccountMapper accountMapper;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
-    private final BalanceService balanceService;
+    private final AccessService accessService;
 
     @Transactional
     public void createAccount(AccountDto accountDto) {
         Account account = createAccountFromDto(accountDto);
-        accountRepository.save(account);
-        balanceService.recordOpening(account);
+        // Flushed at once: if a parallel request took the login or email, the unique constraint answers 409.
+        accountRepository.saveAndFlush(account);
      /*   try {
             emailService.sendEmail("dyk.krzysztof@gmail.com", "Account for " + accountDto.getFirstName() + " " + accountDto.getLastName() + " was created.", "Your account was created.");
         } catch(Exception e){
@@ -52,20 +55,23 @@ public class AccountService {
 
     private Account createAccountFromDto(AccountDto accountDto) {
         validatePassword(accountDto.getPassword());
+        validateNames(accountDto);
+        validateLogin(accountDto.getLogin());
         validateEmail(accountDto.getEmail());
         String currency = accountDto.getCurrency() == null ? Money.DEFAULT_CURRENCY : accountDto.getCurrency();
+        Money.requireCurrency(currency);
         return Account.builder()
                 .login(accountDto.getLogin())
                 .password(passwordEncoder.encode(accountDto.getPassword()))
                 .keyStatus(KeyStatus.Active)
                 .firstName(accountDto.getFirstName())
                 .lastName(accountDto.getLastName())
-                .email(accountDto.getEmail())
+                .email(normalizeEmail(accountDto.getEmail()))
                 .city(accountDto.getCity())
                 .accountStatus(AccountStatus.Candidate)
                 .accountRole(AccountRole.Technican)
                 .available(true)
-                .balance(Money.toMinor(OPENING_BALANCE, currency))
+                .balance(0L)
                 .currency(currency)
                 .build();
     }
@@ -79,39 +85,51 @@ public class AccountService {
         }
     }
 
+    private static void validateNames(AccountDto accountDto) {
+        if (accountDto.getFirstName() == null || accountDto.getLastName() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "First and last name are required.");
+        }
+    }
+
+    private void validateLogin(String login) {
+        if (login == null || !LOGIN_PATTERN.matcher(login).matches()
+                || RESERVED_LOGINS.contains(login.toLowerCase(Locale.ROOT))) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Login is not allowed.");
+        }
+        if (accountRepository.existsByLoginIgnoreCase(login)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Login is already taken.");
+        }
+    }
+
     public void validateEmail(String email) {
-        List<Account> accounts = accountRepository.findAll();
-        List<String> emails = accounts.stream().map(Account::getEmail).collect(Collectors.toList());
-        for (String existingEmail : emails) {
-            if (email.equals(existingEmail)) {
-                throw new IllegalArgumentException("Email validation: email with name already exists in database.");
-            }
+        validateEmailFormat(email);
+        if (accountRepository.existsByEmailIgnoreCase(email)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already taken.");
         }
-        String regex = "^[A-Za-z0-9+_.-]+@(.+)$";
-        Pattern pattern = Pattern.compile(regex);
-        Matcher matcher = pattern.matcher(email);
-        if (!matcher.matches()) {
-            throw new IllegalArgumentException("Email validation: failed.");
+    }
+
+    private static void validateEmailFormat(String email) {
+        if (email == null || email.length() > 255 || !EMAIL_PATTERN.matcher(email).matches()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is not valid.");
         }
+    }
+
+    /** Emails are stored in lower case, so the unique constraint also covers different letter case. */
+    public static String normalizeEmail(String email) {
+        return email == null ? null : email.toLowerCase(Locale.ROOT);
     }
 
     public List<AccountDtoResponse> getAllAccounts(Boolean isActive) {
         List<Account> accounts = accountRepository.findAll();
-        if (isActive.equals(true)) {
+        if (Boolean.TRUE.equals(isActive)) {
             log.info("Active accounts were shown.");
             List<Account> activeAccounts = accounts.stream()
                     .filter(account -> account.getKeyStatus().equals(KeyStatus.Active))
                     .collect(Collectors.toList());
             return accountMapper.mapToAccountDtoResponseList(activeAccounts);
-        } else if (isActive == null || isActive.equals(false)) {
-            log.info("Active and inactive accounts were shown.");
-            return accountMapper.mapToAccountDtoResponseList(accounts);
         }
-        return null;
-    }
-
-    private Boolean isActive(Account account) {
-        return account.getKeyStatus().equals(KeyStatus.Active);
+        log.info("Active and inactive accounts were shown.");
+        return accountMapper.mapToAccountDtoResponseList(accounts);
     }
 
     public AccountDtoResponse getAccount(String login) {
@@ -123,27 +141,32 @@ public class AccountService {
         return accountMapper.mapToAccountDtoResponse(account);
     }
 
-    public Account getAccountEntity(Long accountId) {
-        return accountRepository.getById(accountId);
-    }
-
     @Transactional
     public void updateAccount(Long accountId, AccountDto accountDto) {
-        if (accountDto.getFirstName() == null || accountDto.getLastName() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "First and last name are required.");
+        validateNames(accountDto);
+        if (accountDto.getEmail() != null) {
+            validateEmailFormat(accountDto.getEmail());
+            if (accountRepository.existsByEmailIgnoreCaseAndIdNot(accountDto.getEmail(), accountId)) {
+                throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already taken.");
+            }
         }
         int updated = accountRepository.updateProfile(accountId, accountDto.getFirstName(), accountDto.getLastName(),
-                accountDto.getEmail(), accountDto.getCity());
+                normalizeEmail(accountDto.getEmail()), accountDto.getCity());
         if (updated == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found.");
         }
         log.info("Account with ID: {} was updated.", accountId);
     }
 
+    /** Accounts are only deactivated, because transfers must keep pointing to them. */
+    @Transactional
     public void deleteAccount(Long accountId) {
-        Account account = accountRepository.getById(accountId);
-        //accountRepository.delete(account);
-        account.setKeyStatus(KeyStatus.Inactive);
+        if (accessService.isAdmin() && accessService.isOwnAccount(accountId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Administrators cannot deactivate themselves.");
+        }
+        if (accountRepository.updateKeyStatus(accountId, KeyStatus.Inactive) == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found.");
+        }
         log.info("Account with ID: {} was inactivated.", accountId);
     }
 }

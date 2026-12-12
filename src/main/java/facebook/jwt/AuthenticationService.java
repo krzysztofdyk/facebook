@@ -1,15 +1,13 @@
 package facebook.jwt;
 
-import facebook.account.Account;
-import facebook.account.AccountRepository;
+import facebook.access.AccountPrincipal;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.authentication.AuthenticationManager;
 import org.springframework.security.authentication.BadCredentialsException;
+import org.springframework.security.authentication.DisabledException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -18,32 +16,25 @@ import org.springframework.web.server.ResponseStatusException;
 @RequiredArgsConstructor
 public class AuthenticationService {
 
-    @Autowired
-    private JWTUtility jwtUtility;
+    private final JWTUtility jwtUtility;
+    private final AuthenticationManager authenticationManager;
+    private final LoginAttemptLimiter attemptLimiter;
 
-    @Autowired
-    private AuthenticationManager authenticationManager;
-
-    @Autowired
-    private UserService userService;
-
-    @Autowired
-    private AccountRepository accountRepository;
-
-    public JwtResponse authenticate(JwtRequest jwtRequest) {
-        log.info("Authentication: start");
+    public JwtResponse authenticate(JwtRequest jwtRequest, String clientAddress) {
+        String login = jwtRequest.getLogin();
+        attemptLimiter.begin(clientAddress, login);
+        AccountPrincipal principal;
         try {
-            UsernamePasswordAuthenticationToken authenticationToken = new UsernamePasswordAuthenticationToken(jwtRequest.getLogin(), jwtRequest.getPassword());
-            authenticationManager.authenticate(authenticationToken);
-        } catch (BadCredentialsException e) {
-            log.info("Login failed for user: {}, bad credentials", jwtRequest.getLogin());
+            principal = (AccountPrincipal) authenticationManager.authenticate(
+                    new UsernamePasswordAuthenticationToken(login, jwtRequest.getPassword())).getPrincipal();
+        } catch (BadCredentialsException | DisabledException e) {
+            // One answer for a wrong password, an unknown login and an inactive account.
+            log.info("Login failed for user: {}", login);
             throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid credentials");
         }
-        final UserDetails userDetails = userService.loadUserByUsername(jwtRequest.getLogin());
-        final String token = jwtUtility.generateToken(userDetails);
-        log.info("Authentication: end");
-        Account account = accountRepository.findByLogin(userDetails.getUsername()).orElseThrow();
-        log.info("Login: " + userDetails.getUsername());
-        return new JwtResponse(String.valueOf(account.getId()), userDetails.getUsername(), token);
+        attemptLimiter.succeeded(clientAddress, login);
+        log.info("User {} logged in.", principal.getUsername());
+        return new JwtResponse(String.valueOf(principal.getAccountId()), principal.getUsername(),
+                jwtUtility.generateToken(principal));
     }
 }

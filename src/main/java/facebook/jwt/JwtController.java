@@ -1,22 +1,20 @@
 package facebook.jwt;
 
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.servlet.http.HttpServletRequest;
+
 @RestController
-@Slf4j
-//@RequestMapping("/api")
+@RequiredArgsConstructor
 public class JwtController {
 
-    @Autowired
-    private AuthenticationService authenticationService;
+    private final AuthenticationService authenticationService;
 
     @PostMapping("/authenticate")
-    public JwtResponse authenticate(@RequestBody JwtRequest jwtRequest) {
-        log.info("User {} tries to log in.", jwtRequest.getLogin());
-        return authenticationService.authenticate(jwtRequest);
+    public JwtResponse authenticate(@RequestBody JwtRequest jwtRequest, HttpServletRequest request) {
+        return authenticationService.authenticate(jwtRequest, request.getRemoteAddr());
     }
 }

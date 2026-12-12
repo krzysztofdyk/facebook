@@ -9,6 +9,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -52,7 +53,7 @@ class AdminInitializerTest {
 
         assertThrows(IllegalStateException.class,
                 () -> initializer.createFirstAdmin("second", PASSWORD, "second@example.com"));
-        assertFalse(accountRepository.existsByLogin("second"));
+        assertFalse(accountRepository.existsByLoginIgnoreCase("second"));
     }
 
     @Test
@@ -62,6 +63,7 @@ class AdminInitializerTest {
         squatter.setFirstName("Eve");
         squatter.setLastName("Eve");
         squatter.setAccountRole(AccountRole.Technican);
+        squatter.setKeyStatus(facebook.enums.KeyStatus.Active);
         squatter.setAvailable(true);
         accountRepository.saveAndFlush(squatter);
 
@@ -75,7 +77,7 @@ class AdminInitializerTest {
     void rejectsMissingOrWeakInput() {
         assertThrows(IllegalStateException.class, () -> initializer.createFirstAdmin(null, PASSWORD, "root@example.com"));
         assertThrows(IllegalStateException.class, () -> initializer.createFirstAdmin("root", "short", "root@example.com"));
-        assertThrows(IllegalArgumentException.class, () -> initializer.createFirstAdmin("root", PASSWORD, "not-an-email"));
+        assertThrows(ResponseStatusException.class, () -> initializer.createFirstAdmin("root", PASSWORD, "not-an-email"));
         assertFalse(accountRepository.existsByAccountRole(AccountRole.Admin));
     }
 }

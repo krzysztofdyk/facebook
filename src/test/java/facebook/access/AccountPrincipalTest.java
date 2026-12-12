@@ -2,10 +2,12 @@ package facebook.access;
 
 import facebook.account.Account;
 import facebook.enums.AccountRole;
+import facebook.enums.KeyStatus;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class AccountPrincipalTest {
 
@@ -17,11 +19,13 @@ class AccountPrincipalTest {
         account.setLogin("user");
         account.setPassword("hash");
         account.setAccountRole(role);
+        account.setKeyStatus(KeyStatus.Active);
 
         AccountPrincipal principal = new AccountPrincipal(account);
 
         assertEquals(storedNumber, role.ordinal());
         assertEquals(7L, principal.getAccountId());
+        assertTrue(principal.isEnabled());
         assertEquals("[" + authority + "]", principal.getAuthorities().toString());
     }
 }

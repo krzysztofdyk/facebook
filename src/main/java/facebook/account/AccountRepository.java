@@ -20,7 +20,11 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
 
     Optional<Account> findByLogin(String login);
 
-    boolean existsByLogin(String login);
+    boolean existsByLoginIgnoreCase(String login);
+
+    boolean existsByEmailIgnoreCase(String email);
+
+    boolean existsByEmailIgnoreCaseAndIdNot(String email, Long id);
 
     boolean existsByAccountRole(AccountRole accountRole);
 

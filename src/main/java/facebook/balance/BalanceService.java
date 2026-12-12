@@ -1,6 +1,5 @@
 package facebook.balance;
 
-import facebook.account.Account;
 import facebook.account.AccountRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -20,14 +19,6 @@ public class BalanceService {
 
     private final AccountRepository accountRepository;
     private final BalanceOperationRepository operationRepository;
-
-    /** Records the balance a new account starts with. */
-    public void recordOpening(Account account) {
-        if (account.getBalance() != 0) {
-            record(account.getId(), account.getCurrency(), account.getBalance(), account.getBalance(),
-                    BalanceOperationType.OPENING, null, account.getId());
-        }
-    }
 
     /** Returns false and changes nothing when the balance is too low. */
     public boolean change(Long accountId, String currency, long amount, BalanceOperationType type,

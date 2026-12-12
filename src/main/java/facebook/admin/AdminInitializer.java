@@ -42,7 +42,7 @@ public class AdminInitializer {
             throw new IllegalStateException("ADMIN_PASSWORD must have at least " + MIN_PASSWORD_LENGTH
                     + " characters and at most " + MAX_PASSWORD_BYTES + " bytes.");
         }
-        if (accountRepository.existsByLogin(login)) {
+        if (accountRepository.existsByLoginIgnoreCase(login)) {
             throw new IllegalStateException("ADMIN_LOGIN is already taken. Existing accounts are never promoted; choose another login.");
         }
         accountService.validateEmail(email);
@@ -50,7 +50,7 @@ public class AdminInitializer {
         accountRepository.save(Account.builder()
                 .login(login)
                 .password(passwordEncoder.encode(password))
-                .email(email)
+                .email(AccountService.normalizeEmail(email))
                 .firstName("Admin")
                 .lastName("Admin")
                 .keyStatus(KeyStatus.Active)

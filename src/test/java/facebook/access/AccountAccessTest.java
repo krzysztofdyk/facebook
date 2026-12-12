@@ -79,7 +79,7 @@ class AccountAccessTest {
 
         Account account = accountRepository.findByLogin("sneaky").orElseThrow();
         assertEquals(AccountRole.Technican, account.getAccountRole());
-        assertEquals(10_000L, account.getBalance());
+        assertEquals(0L, account.getBalance());
     }
 
     @Test
@@ -129,7 +129,7 @@ class AccountAccessTest {
         admin.perform(get("/api/accounts?isActive=true")).andExpect(status().isOk());
         admin.perform(get("/api/accounts/{login}", user.login)).andExpect(status().isOk());
         admin.perform(get("/api/accounts/no-such-login")).andExpect(status().isNotFound());
-        admin.perform(put("/api/accounts/{id}", user.id), PROFILE).andExpect(status().isOk());
+        admin.perform(put("/api/accounts/{id}", user.id), Map.of("firstName", "By", "lastName", "Admin")).andExpect(status().isOk());
         admin.perform(put(ADMIN_API + "balance", user.id), Map.of("money", -100)).andExpect(status().isOk());
         assertEquals(0L, users.reload(user).getBalance());
         admin.perform(put(ADMIN_API + "balance", user.id), Map.of("money", -1)).andExpect(status().isConflict());

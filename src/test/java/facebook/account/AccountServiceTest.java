@@ -5,10 +5,11 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
-import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 
 import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
@@ -23,24 +24,23 @@ class AccountServiceTest {
 
     @Test
     void acceptsNewValidEmail() {
-        when(accountRepository.findAll()).thenReturn(List.of());
-
         assertDoesNotThrow(() -> accountService.validateEmail("kris@example.com"));
     }
 
     @Test
-    void rejectsMalformedEmail() {
-        when(accountRepository.findAll()).thenReturn(List.of());
-
-        assertThrows(IllegalArgumentException.class, () -> accountService.validateEmail("not-an-email"));
+    void rejectsMalformedOrMissingEmail() {
+        assertEquals(HttpStatus.BAD_REQUEST, statusFor("not-an-email"));
+        assertEquals(HttpStatus.BAD_REQUEST, statusFor(null));
     }
 
     @Test
     void rejectsEmailThatAlreadyExists() {
-        Account existing = new Account();
-        existing.setEmail("kris@example.com");
-        when(accountRepository.findAll()).thenReturn(List.of(existing));
+        when(accountRepository.existsByEmailIgnoreCase("kris@example.com")).thenReturn(true);
 
-        assertThrows(IllegalArgumentException.class, () -> accountService.validateEmail("kris@example.com"));
+        assertEquals(HttpStatus.CONFLICT, statusFor("kris@example.com"));
+    }
+
+    private HttpStatus statusFor(String email) {
+        return assertThrows(ResponseStatusException.class, () -> accountService.validateEmail(email)).getStatus();
     }
 }

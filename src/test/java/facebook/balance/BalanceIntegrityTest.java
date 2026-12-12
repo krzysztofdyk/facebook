@@ -83,13 +83,13 @@ class BalanceIntegrityTest {
     }
 
     @Test
-    void registrationSetsCurrencyAndRecordsOpeningBalance() throws Exception {
+    void registrationSetsCurrencyAndStartsWithZero() throws Exception {
         register("pln-user", "").andExpect(status().isOk());
         register("jpy-user", ",\"currency\":\"JPY\"").andExpect(status().isOk());
         register("bad-user", ",\"currency\":\"ABC\"").andExpect(status().isBadRequest());
 
-        assertOpening("pln-user", "PLN", 10_000L);
-        assertOpening("jpy-user", "JPY", 100L);
+        assertNewAccount("pln-user", "PLN");
+        assertNewAccount("jpy-user", "JPY");
         assertTrue(accountRepository.findByLogin("bad-user").isEmpty());
     }
 
@@ -113,14 +113,10 @@ class BalanceIntegrityTest {
                         + login + "\",\"password\":\"test-password\"" + extra + "}"));
     }
 
-    private void assertOpening(String login, String currency, long balance) {
+    private void assertNewAccount(String login, String currency) {
         Account account = accountRepository.findByLogin(login).orElseThrow();
-        List<BalanceOperation> operations = operationRepository.findAllByAccountIdOrderById(account.getId());
         assertEquals(currency, account.getCurrency());
-        assertEquals(balance, account.getBalance());
-        assertEquals(1, operations.size());
-        assertEquals(BalanceOperationType.OPENING, operations.get(0).getType());
-        assertEquals(balance, operations.get(0).getBalanceAfter());
-        assertEquals(account.getId(), operations.get(0).getPerformedByAccountId());
+        assertEquals(0L, account.getBalance());
+        assertTrue(operationRepository.findAllByAccountIdOrderById(account.getId()).isEmpty());
     }
 }
