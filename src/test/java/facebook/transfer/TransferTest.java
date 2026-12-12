@@ -29,7 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static facebook.support.TestUsers.transferFrom;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -89,7 +89,7 @@ class TransferTest {
         for (String missing : List.of("amount", "currency", "toAccountId")) {
             Map<String, Object> body = body(receiver.id, "10", "PLN");
             body.remove(missing);
-            sender.perform(post("/transfers/{id}", sender.id), body).andExpect(status().isBadRequest());
+            sender.perform(transferFrom(sender), body).andExpect(status().isBadRequest());
         }
         assertNothingHappened();
     }
@@ -106,7 +106,7 @@ class TransferTest {
     @Test
     void nobodySendsFromForeignAccount() throws Exception {
         for (TestUser attacker : new TestUser[]{stranger, receiver, admin}) {
-            attacker.perform(post("/transfers/{id}", sender.id), body(attacker.id, "10", "PLN"))
+            attacker.perform(transferFrom(sender), body(attacker.id, "10", "PLN"))
                     .andExpect(status().isForbidden());
         }
         assertNothingHappened();
@@ -117,7 +117,7 @@ class TransferTest {
         Map<String, Object> body = body(receiver.id, "10", "PLN");
         body.put("fromAccountId", stranger.id);
 
-        sender.perform(post("/transfers/{id}", sender.id), body).andExpect(status().isCreated());
+        sender.perform(transferFrom(sender), body).andExpect(status().isCreated());
 
         assertBalances(9_000, 11_000);
         assertEquals(10_000L, users.reload(stranger).getBalance());
@@ -126,7 +126,7 @@ class TransferTest {
     @Test
     void rejectsSelfTransferAndUnknownReceiver() throws Exception {
         send(sender, sender, "10", "PLN").andExpect(status().isBadRequest());
-        sender.perform(post("/transfers/{id}", sender.id), body(999_999L, "10", "PLN")).andExpect(status().isNotFound());
+        sender.perform(transferFrom(sender), body(999_999L, "10", "PLN")).andExpect(status().isNotFound());
         assertNothingHappened();
     }
 
@@ -239,7 +239,7 @@ class TransferTest {
     }
 
     private ResultActions send(TestUser from, TestUser to, String amount, String currency) throws Exception {
-        return from.perform(post("/transfers/{id}", from.id), body(to.id, amount, currency));
+        return from.perform(transferFrom(from), body(to.id, amount, currency));
     }
 
     private static Map<String, Object> body(Long receiverId, String amount, String currency) {

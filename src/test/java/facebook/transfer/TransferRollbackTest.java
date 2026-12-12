@@ -18,7 +18,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static facebook.support.TestUsers.transferFrom;
 
 /** Fails at the very last step, after the transfer and both balances were already written. */
 @H2IntegrationTest
@@ -37,7 +37,7 @@ class TransferRollbackTest {
         TestUser receiver = users.create(AccountRole.Technican);
         when(operationRepository.save(any())).thenReturn(null).thenThrow(new IllegalStateException("simulated failure"));
 
-        assertThrows(Exception.class, () -> sender.perform(post("/transfers/{id}", sender.id),
+        assertThrows(Exception.class, () -> sender.perform(transferFrom(sender),
                 Map.of("title", "t", "amount", 10, "currency", "PLN", "toAccountId", receiver.id)));
 
         verify(operationRepository, times(2)).save(any());

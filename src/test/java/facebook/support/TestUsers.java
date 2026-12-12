@@ -52,6 +52,11 @@ public class TestUsers {
         return accountRepository.findById(user.id).orElseThrow();
     }
 
+    /** POST that creates a transfer, with a new idempotency key. */
+    public static MockHttpServletRequestBuilder transferFrom(TestUser sender) {
+        return MockMvcRequestBuilders.post("/transfers/{id}", sender.id).header("Idempotency-Key", UUID.randomUUID());
+    }
+
     public class TestUser {
         public final Long id;
         public final String login;

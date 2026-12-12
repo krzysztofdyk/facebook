@@ -2,6 +2,7 @@ package facebook.transfer;
 
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
@@ -28,13 +29,19 @@ public class TransferController {
         return transferService.findTransferById(transferId);
     }
 
-    /** Not even an administrator may send money from someone else's account. */
+    /**
+     * Not even an administrator may send money from someone else's account. Repeating a request with
+     * the same Idempotency-Key returns the first transfer and does not move money again.
+     */
     @PostMapping("/{senderId}")
-    @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize("@access.isOwnAccount(#senderId)")
-    public HttpStatus createTransfer(@PathVariable Long senderId, @RequestBody TransferDtoRequest transferDtoRequest) {
-        transferService.createTransfer(senderId, transferDtoRequest);
-        return HttpStatus.CREATED;
+    public ResponseEntity<TransferDtoResponse> createTransfer(@PathVariable Long senderId,
+            @RequestHeader(name = "Idempotency-Key", required = false) String idempotencyKey,
+            @RequestBody TransferDtoRequest transferDtoRequest) {
+        TransferResult result = transferService.createTransfer(senderId, idempotencyKey, transferDtoRequest);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .header("Idempotent-Replayed", String.valueOf(result.isReplayed()))
+                .body(result.getTransfer());
     }
 
     @PutMapping("/{transferId}")

@@ -19,7 +19,7 @@ import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static facebook.support.TestUsers.transferFrom;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 /** Real parallel requests. H2 locks rows similarly to PostgreSQL, but not identically. */
@@ -89,7 +89,7 @@ class ConcurrentBalanceTest {
     }
 
     private static int transfer(TestUser from, TestUser to, int amount) throws Exception {
-        return from.perform(post("/transfers/{id}", from.id),
+        return from.perform(transferFrom(from),
                         Map.of("title", "t", "amount", amount, "currency", "PLN", "toAccountId", to.id))
                 .andReturn().getResponse().getStatus();
     }

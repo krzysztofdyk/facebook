@@ -16,10 +16,17 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.math.BigInteger;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
+import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 @Slf4j
@@ -29,8 +36,10 @@ import java.util.stream.Collectors;
 public class TransferService {
 
     private static final int MAX_TITLE_LENGTH = 255;
+    private static final Pattern KEY_PATTERN = Pattern.compile("[A-Za-z0-9_-]{8,100}");
 
     private final TransferRepository transferRepository;
+    private final TransferIdempotencyRepository idempotencyRepository;
     private final AccountRepository accountRepository;
     private final BalanceService balanceService;
     private final AccessService accessService;
@@ -49,9 +58,13 @@ public class TransferService {
     /**
      * Balances, the transfer and its balance operations are saved together or not at all. Both
      * accounts stay locked until the end, always in id order so that opposite transfers cannot deadlock.
+     * The sender lock also makes parallel requests with one idempotency key wait for each other.
      */
     @Transactional
-    public Transfer createTransfer(Long senderId, TransferDtoRequest request) {
+    public TransferResult createTransfer(Long senderId, String idempotencyKey, TransferDtoRequest request) {
+        if (idempotencyKey == null || !KEY_PATTERN.matcher(idempotencyKey).matches()) {
+            throw badRequest("Idempotency-Key header is required: 8 to 100 letters, digits, '-' or '_', for example a UUID.");
+        }
         Long receiverId = request.getToAccountId();
         if (receiverId == null) {
             throw badRequest("Receiver is required.");
@@ -67,6 +80,11 @@ public class TransferService {
         Account second = lock(senderFirst ? receiverId : senderId);
         Account sender = senderFirst ? first : second;
         Account receiver = senderFirst ? second : first;
+        String requestHash = hash(receiverId, amount, request);
+        Optional<TransferIdempotency> earlier = idempotencyRepository.findByAccountIdAndIdempotencyKey(senderId, idempotencyKey);
+        if (earlier.isPresent()) {
+            return replay(earlier.get(), requestHash);
+        }
         checkActive(sender, "Sender is inactive.");
         checkActive(receiver, "Receiver is inactive.");
         checkCurrency(request.getCurrency(), sender, receiver);
@@ -86,8 +104,19 @@ public class TransferService {
         }
         balanceService.change(receiverId, transfer.getCurrency(), amount, BalanceOperationType.TRANSFER_IN,
                 transfer.getId(), senderId);
+        idempotencyRepository.save(TransferIdempotency.builder()
+                .accountId(senderId).idempotencyKey(idempotencyKey).requestHash(requestHash)
+                .transferId(transfer.getId()).createdAt(Instant.now()).build());
         log.info("New transfer with ID: {} was created", transfer.getId());
-        return transfer;
+        return new TransferResult(mapToDto(transfer), false);
+    }
+
+    private TransferResult replay(TransferIdempotency earlier, String requestHash) {
+        if (!earlier.getRequestHash().equals(requestHash)) {
+            throw new TransferException("This Idempotency-Key was already used for a different transfer.", HttpStatus.CONFLICT);
+        }
+        log.info("Transfer with ID: {} was requested again with the same key.", earlier.getTransferId());
+        return new TransferResult(findTransferById(earlier.getTransferId()), true);
     }
 
     @Transactional
@@ -140,6 +169,18 @@ public class TransferService {
     private Account lock(Long accountId) {
         return accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new TransferException("Account was not found.", HttpStatus.NOT_FOUND));
+    }
+
+    /** The title goes last, so its content cannot imitate the other fields. */
+    private static String hash(Long receiverId, long amount, TransferDtoRequest request) {
+        String content = receiverId + "|" + amount + "|" + request.getCurrency() + "|"
+                + (request.getTitle() == null ? "" : "t" + request.getTitle());
+        try {
+            byte[] digest = MessageDigest.getInstance("SHA-256").digest(content.getBytes(StandardCharsets.UTF_8));
+            return String.format("%064x", new BigInteger(1, digest));
+        } catch (NoSuchAlgorithmException e) {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static long positiveAmount(TransferDtoRequest request) {
