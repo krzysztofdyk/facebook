@@ -2,24 +2,21 @@ package facebook.access;
 
 import facebook.account.AccountRepository;
 import facebook.enums.AccountRole;
-import facebook.excel.ExcelService;
 import facebook.support.H2IntegrationTest;
 import facebook.support.TestUsers;
 import facebook.support.TestUsers.TestUser;
 import facebook.transfer.Transfer;
 import facebook.transfer.TransferRepository;
-import facebook.word.WordService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
 
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
+import java.time.LocalDate;
+import java.time.LocalTime;
+
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** Report services are mocked because the real ones write files to drive D. */
 @H2IntegrationTest
 class ReportAccessTest {
 
@@ -29,10 +26,6 @@ class ReportAccessTest {
     private AccountRepository accountRepository;
     @Autowired
     private TransferRepository transferRepository;
-    @MockBean
-    private WordService wordService;
-    @MockBean
-    private ExcelService excelService;
 
     private TestUser sender;
     private TestUser receiver;
@@ -47,6 +40,7 @@ class ReportAccessTest {
         stranger = users.create(AccountRole.HR);
         admin = users.create(AccountRole.Admin);
         transferId = transferRepository.save(Transfer.builder().title("t").amount(1L).currency("PLN")
+                .localDate(LocalDate.now()).localTime(LocalTime.now())
                 .fromAccount(accountRepository.getById(sender.id))
                 .toAccount(accountRepository.getById(receiver.id)).build()).getId();
     }
@@ -57,7 +51,6 @@ class ReportAccessTest {
         stranger.perform(get("/api/accounts/accounts-history/{id}", sender.id)).andExpect(status().isForbidden());
         stranger.perform(get("/api/accounts/profile/{id}", sender.id)).andExpect(status().isForbidden());
         stranger.perform(get("/api/accounts/xlsx")).andExpect(status().isForbidden());
-        verifyNoInteractions(wordService, excelService);
     }
 
     @Test
@@ -69,6 +62,5 @@ class ReportAccessTest {
         sender.perform(get("/api/accounts/profile/{id}", sender.id)).andExpect(status().isOk());
         admin.perform(get("/api/accounts/profile/{id}", sender.id)).andExpect(status().isOk());
         admin.perform(get("/api/accounts/xlsx")).andExpect(status().isOk());
-        verify(excelService).downloadAccountsExcel();
     }
 }

@@ -1,10 +1,7 @@
 package facebook.word;
 
-
-import facebook.account.AccountRepository;
-import facebook.transfer.TransferRepository;
-import lombok.AllArgsConstructor;
-import org.springframework.http.HttpStatus;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -12,32 +9,27 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@AllArgsConstructor
+@RequiredArgsConstructor
 @RequestMapping("/api/accounts")
 public class WordController {
 
-    AccountRepository accountRepository;
-    WordService wordService;
-    TransferRepository transferRepository;
+    private final WordService wordService;
 
     @GetMapping("/transfers-history/{transferId}")
     @PreAuthorize("hasRole('ADMIN') or @access.isTransferParty(#transferId)")
-    public HttpStatus downloadTransferConfirmationByTransferId(@PathVariable(name = "transferId") Long transferId){
-        wordService.createTransferConfirmationReport(transferId);
-        return HttpStatus.OK;
+    public ResponseEntity<byte[]> downloadTransferConfirmationByTransferId(@PathVariable(name = "transferId") Long transferId) {
+        return wordService.createTransferConfirmationReport(transferId).asDownload();
     }
 
     @GetMapping("/accounts-history/{accountId}")
     @PreAuthorize("hasRole('ADMIN') or @access.isOwnAccount(#accountId)")
-    public HttpStatus downloadTransfersByAccountId(@PathVariable(name = "accountId") Long accountId){
-        wordService.createAllTransfersReport(accountId);
-        return HttpStatus.OK;
+    public ResponseEntity<byte[]> downloadTransfersByAccountId(@PathVariable(name = "accountId") Long accountId) {
+        return wordService.createAllTransfersReport(accountId).asDownload();
     }
 
     @GetMapping("/profile/{accountId}")
     @PreAuthorize("hasRole('ADMIN') or @access.isOwnAccount(#accountId)")
-    public HttpStatus downloadProfileByAccountId(@PathVariable(name = "accountId") Long accountId){
-        wordService.createProfileByAccountId(accountId);
-        return HttpStatus.OK;
+    public ResponseEntity<byte[]> downloadProfileByAccountId(@PathVariable(name = "accountId") Long accountId) {
+        return wordService.createProfileByAccountId(accountId).asDownload();
     }
 }

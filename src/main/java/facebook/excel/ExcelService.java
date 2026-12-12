@@ -3,6 +3,9 @@ package facebook.excel;
 import facebook.account.Account;
 import facebook.account.AccountRepository;
 import facebook.balance.Money;
+import facebook.files.FileKind;
+import facebook.files.FileStorage;
+import facebook.files.GeneratedFile;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
@@ -11,12 +14,9 @@ import org.apache.poi.ss.usermodel.HorizontalAlignment;
 import org.apache.poi.ss.usermodel.IndexedColors;
 import org.apache.poi.xssf.usermodel.*;
 import org.springframework.stereotype.Service;
-import java.io.File;
-import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.time.LocalDate;
-import java.time.LocalTime;
-import java.time.format.DateTimeFormatter;
+import java.io.UncheckedIOException;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -27,28 +27,22 @@ import java.util.TreeMap;
 @Slf4j
 public class ExcelService {
 
-    AccountRepository accountRepository;
+    private final AccountRepository accountRepository;
+    private final FileStorage fileStorage;
 
-    public void downloadAccountsExcel(){
-        log.info("Downloading the excel with accounts: started.");
+    public GeneratedFile downloadAccountsExcel() {
         XSSFWorkbook workbook = new XSSFWorkbook();
         XSSFSheet accountsSheet = workbook.createSheet("Accounts");
+        buildHeader(accountsSheet);
+        buildBody(accountsSheet);
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
         try {
-            buildHeader(accountsSheet);
-        } catch(Exception e){
-            System.out.println("Error occurred while executing: downloadAccountsExcel(): build header().");
+            workbook.write(output);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-        try {
-            buildBody(accountsSheet);
-        } catch(Exception e){
-            System.out.println("Error occurred while executing: downloadAccountsExcel(): buildBody().");
-        }
-        try {
-            saveFile(accountsSheet.getWorkbook());
-        } catch(Exception e){
-            System.out.println("Error occurred while executing: downloadAccountsExcel(): saveFile().");
-        }
-        log.info("Downloading the excel with accounts: ended.");
+        log.info("Excel report with accounts was created.");
+        return fileStorage.save(FileKind.ACCOUNTS, output.toByteArray());
     }
 
     private void buildHeader(XSSFSheet accountsSheet) {
@@ -110,21 +104,4 @@ public class ExcelService {
             }
         }
     }
-
-    private void saveFile(XSSFWorkbook workbook){
-        try{
-            LocalDate localDate = LocalDate.now();
-            DateTimeFormatter formatterLocalDate = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-            String stringDate = localDate.format(formatterLocalDate);
-            LocalTime localTime = LocalTime.now();
-            DateTimeFormatter formatterLocalTime = DateTimeFormatter.ofPattern("HH-mm-ss");
-            String stringTime = localTime.format(formatterLocalTime);
-            FileOutputStream out = new FileOutputStream( new File("D:/Accounts_"+stringDate+"_"+stringTime+".xlsx"));
-            workbook.write(out);
-            out.close();}
-        catch (IOException e){
-            System.out.println("Error occurred while executing: saveFile.");
-        }
-    }
-
 }

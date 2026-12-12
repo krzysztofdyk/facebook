@@ -6,16 +6,15 @@ import facebook.house.House;
 import facebook.house.HouseRepository;
 import facebook.image.Image;
 import facebook.image.ImageRepository;
-import facebook.image.ImageService;
 import facebook.reservation.Reservation;
 import facebook.reservation.ReservationRepository;
 import facebook.support.H2IntegrationTest;
+import facebook.support.TestFiles;
 import facebook.support.TestUsers;
 import facebook.support.TestUsers.TestUser;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.mock.web.MockMultipartFile;
 
 import java.time.LocalDate;
@@ -25,10 +24,6 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.eq;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -37,7 +32,6 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-/** ImageService is mocked because the real one writes downloaded files to drive D. */
 @H2IntegrationTest
 class ResourceAccessTest {
 
@@ -53,8 +47,6 @@ class ResourceAccessTest {
     private ReservationRepository reservationRepository;
     @Autowired
     private ImageRepository imageRepository;
-    @MockBean
-    private ImageService imageService;
 
     private TestUser owner;
     private TestUser stranger;
@@ -110,18 +102,16 @@ class ResourceAccessTest {
     void imagesBelongToTheirAccount() throws Exception {
         long imageId = imageRepository.save(Image.builder().imageName("a.jpg").imageByte(new byte[]{1})
                 .account(accountRepository.getById(owner.id)).build()).getId();
-        MockMultipartFile file = new MockMultipartFile("image", "a.jpg", "image/jpeg", new byte[]{1});
+        MockMultipartFile file = new MockMultipartFile("image", "a.png", "image/png", TestFiles.png(2, 2));
 
         stranger.perform(get("/api/images")).andExpect(status().isForbidden());
         stranger.perform(get("/api/images/download/{id}", imageId)).andExpect(status().isForbidden());
         stranger.perform(multipart("/api/images/upload/{id}", owner.id).file(file)).andExpect(status().isForbidden());
-        verifyNoInteractions(imageService);
 
         owner.perform(get("/api/images/download/{id}", imageId)).andExpect(status().isOk());
         owner.perform(multipart("/api/images/upload/{id}", owner.id).file(file)).andExpect(status().isOk());
         admin.perform(get("/api/images")).andExpect(status().isOk());
         admin.perform(get("/api/images/download/{id}", imageId)).andExpect(status().isOk());
-        verify(imageService).uploadImage(any(), eq(owner.id));
     }
 
     @Test
