@@ -88,7 +88,7 @@ class FileLifecycleTest {
             user.perform(transferFrom(user), Map.of("title", "t", "amount", 1, "currency", "PLN", "toAccountId", stranger.id))
                     .andExpect(status().isCreated());
             user.perform(post("/api/reservations/{a}/{h}", user.id, houseId), dates).andExpect(status().isCreated());
-            for (String url : List.of("/api/accounts/me", "/api/accounts/" + user.login, "/transfers", "/api/reservations", "/api/houses")) {
+            for (String url : List.of("/api/accounts/me", "/api/accounts/" + user.login, "/api/transfers", "/api/reservations", "/api/houses")) {
                 user.perform(get(url)).andExpect(status().isOk());
             }
             for (String url : List.of("/api/accounts", "/api/images", "/api/xml", "/api/reservations", "/api/accounts/xlsx")) {

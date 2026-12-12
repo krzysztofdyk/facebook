@@ -13,7 +13,8 @@ import java.util.Set;
 /** Transfers are permanent: there is intentionally no DELETE, so it answers 405 for everyone. */
 @RestController
 @RequiredArgsConstructor
-@RequestMapping("/transfers")
+// The address without /api is kept only for older clients.
+@RequestMapping({"/api/transfers", "/transfers"})
 public class TransferController {
 
     private final TransferService transferService;

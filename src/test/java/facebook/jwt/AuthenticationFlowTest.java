@@ -55,7 +55,7 @@ class AuthenticationFlowTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/api/houses", "/api/accounts/anyone", "/transfers", "/api/reservations", "/api/images", "/api/xml"})
+    @ValueSource(strings = {"/api/houses", "/api/accounts/anyone", "/api/transfers", "/api/reservations", "/api/images", "/api/xml"})
     void missingTokenReturns401(String path) throws Exception {
         mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
     }

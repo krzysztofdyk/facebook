@@ -13,8 +13,14 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.web.servlet.ResultActions;
 
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 import static org.hamcrest.Matchers.nullValue;
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -110,6 +116,72 @@ class ReservationTest {
 
         user.perform(get("/api/houses")).andExpect(status().isOk());
         admin.perform(delete("/api/houses/{id}", houseId)).andExpect(status().isConflict());
+    }
+
+    @Test
+    void overlappingReservationIsRejected() throws Exception {
+        reserve(5, 10);
+        TestUser other = users.create(AccountRole.HR);
+
+        for (int[] days : new int[][]{{5, 10}, {6, 8}, {4, 11}, {3, 6}, {9, 12}, {7, 7}}) {
+            other.perform(post("/api/reservations/{a}/{h}", other.id, houseId), dates(days[0], days[1]))
+                    .andExpect(status().isConflict())
+                    .andExpect(jsonPath("$.message").value("The house is already reserved on these dates."));
+        }
+        assertEquals(0, reservationRepository.findAllByAccount_Id(other.id).size());
+    }
+
+    @Test
+    void neighbouringDaysAndOtherHousesAreFree() throws Exception {
+        reserve(5, 10);
+        reserve(2, 5);
+        reserve(10, 12);
+        long otherHouse = houseRepository.save(house(1)).getId();
+
+        user.perform(post("/api/reservations/{a}/{h}", user.id, otherHouse), dates(5, 10)).andExpect(status().isCreated());
+    }
+
+    @Test
+    void editCannotOverlapAnotherReservationButMayOverlapItself() throws Exception {
+        reserve(5, 10);
+        long id = reserve(1, 4);
+
+        update(id, 2, 6).andExpect(status().isConflict());
+        assertEquals(TODAY.plusDays(4), reservationRepository.findById(id).orElseThrow().getEndDate());
+        update(id, 2, 5).andExpect(status().isAccepted());
+    }
+
+    @Test
+    void deletedReservationFreesTheHouse() throws Exception {
+        long id = reserve(5, 10);
+        user.perform(delete("/api/reservations/{id}", id)).andExpect(status().isNoContent());
+
+        reserve(5, 10);
+    }
+
+    @Test
+    void parallelReservationsOfOneHouseGiveOne() throws Exception {
+        ExecutorService executor = Executors.newFixedThreadPool(8);
+        CountDownLatch start = new CountDownLatch(1);
+        List<Future<Integer>> futures = new ArrayList<>();
+        for (int i = 0; i < 8; i++) {
+            int from = 5 + i % 3;
+            futures.add(executor.submit(() -> {
+                start.await();
+                return user.perform(post("/api/reservations/{a}/{h}", user.id, houseId), dates(from, 10))
+                        .andReturn().getResponse().getStatus();
+            }));
+        }
+        start.countDown();
+        List<Integer> statuses = new ArrayList<>();
+        for (Future<Integer> future : futures) {
+            statuses.add(future.get());
+        }
+        executor.shutdown();
+
+        assertEquals(1, Collections.frequency(statuses, 201), statuses.toString());
+        assertEquals(7, Collections.frequency(statuses, 409), statuses.toString());
+        assertEquals(1, reservationRepository.findAllByAccount_Id(user.id).size());
     }
 
     @Test

@@ -47,8 +47,8 @@ public class ExceptionHandlers extends ResponseEntityExceptionHandler {
     /** Lock timeout or deadlock: the transaction was rolled back, so the request can be repeated. */
     @ExceptionHandler(PessimisticLockingFailureException.class)
     public ResponseEntity<Object> handleLockFailure(PessimisticLockingFailureException exception, WebRequest request) {
-        log.warn("Operation rolled back because an account was locked: {}", exception.getClass().getSimpleName());
-        return answer(HttpStatus.CONFLICT, "The account is busy, please try again.", request);
+        log.warn("Operation rolled back because a row was locked: {}", exception.getClass().getSimpleName());
+        return answer(HttpStatus.CONFLICT, "Someone else is changing this data, please try again.", request);
     }
 
     /** For example a login taken by a parallel request, or deleting a house that has reservations. */

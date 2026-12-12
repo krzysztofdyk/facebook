@@ -64,7 +64,7 @@ class ApiResponseTest {
 
         expectError(register(user.login, "new@example.com"), 409, "Login is already taken.", "/api/accounts");
         expectError(register("new-login", "wrong"), 400, "Email is not valid.", "/api/accounts");
-        expectError(user.perform(transferFrom(user), transfer), 409, "Insufficient balance.", "/transfers/" + user.id);
+        expectError(user.perform(transferFrom(user), transfer), 409, "Insufficient balance.", "/api/transfers/" + user.id);
         expectError(admin.perform(put("/api/accounts/admin/{id}/balance", user.id), Map.of("money", "0.001")), 400,
                 "Amount is too large or has more than 2 decimal places allowed for PLN.", "/api/accounts/admin/" + user.id + "/balance");
         expectError(admin.perform(get("/api/images/download/999999")), 404, "Image was not found.", "/api/images/download/999999");
@@ -83,7 +83,7 @@ class ApiResponseTest {
         expectError(admin.perform(put("/api/accounts/admin/{id}/role", user.id), "King"), 400,
                 "The request body is missing or has a wrong format.", "/api/accounts/admin/" + user.id + "/role");
         expectError(admin.perform(get("/api/accounts?isActive=maybe")), 400, "Parameter 'isActive' has a wrong value.", "/api/accounts");
-        expectError(user.perform(delete("/transfers/1")), 405, "Request method 'DELETE' not supported", "/transfers/1");
+        expectError(user.perform(delete("/api/transfers/1")), 405, "Request method 'DELETE' not supported", "/api/transfers/1");
         expectError(user.perform(multipart("/api/images/upload/{id}", user.id)), 400,
                 "Required request part 'image' is not present", "/api/images/upload/" + user.id);
         expectError(user.perform(post("/api/images/upload/{id}", user.id), Map.of()), 400,

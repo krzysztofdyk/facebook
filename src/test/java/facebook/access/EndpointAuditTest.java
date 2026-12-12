@@ -61,14 +61,23 @@ class EndpointAuditTest {
             Map.entry("GET /api/xml/download/{xmlId}", ADMIN),
             Map.entry("GET /api/xml/json/{xmlId}", ADMIN),
             // the four lists and statistics below cover only transfers visible to the user
-            Map.entry("GET /transfers", LOGGED_IN),
-            Map.entry("GET /transfers/{transferId}", ADMIN + " or @access.isTransferParty(#transferId)"),
-            Map.entry("POST /transfers/{senderId}", "@access.isOwnAccount(#senderId)"),
-            Map.entry("PUT /transfers/{transferId}", "@access.isTransferSender(#transferId)"),
-            Map.entry("GET /transfers/statistics", LOGGED_IN),
-            Map.entry("GET /transfers/statistics/{currencyName}", LOGGED_IN),
-            Map.entry("GET /transfers/currency", LOGGED_IN)
+            Map.entry("GET /api/transfers", LOGGED_IN),
+            Map.entry("GET /api/transfers/{transferId}", ADMIN + " or @access.isTransferParty(#transferId)"),
+            Map.entry("POST /api/transfers/{senderId}", "@access.isOwnAccount(#senderId)"),
+            Map.entry("PUT /api/transfers/{transferId}", "@access.isTransferSender(#transferId)"),
+            Map.entry("GET /api/transfers/statistics", LOGGED_IN),
+            Map.entry("GET /api/transfers/statistics/{currencyName}", LOGGED_IN),
+            Map.entry("GET /api/transfers/currency", LOGGED_IN)
     ));
+
+    static {
+        // The old address of transfers has the same rules.
+        new TreeMap<>(RULES).forEach((endpoint, rule) -> {
+            if (endpoint.contains("/api/transfers")) {
+                RULES.put(endpoint.replace("/api/transfers", "/transfers"), rule);
+            }
+        });
+    }
 
     @Autowired
     @Qualifier("requestMappingHandlerMapping")

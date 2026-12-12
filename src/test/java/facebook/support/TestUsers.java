@@ -54,7 +54,7 @@ public class TestUsers {
 
     /** POST that creates a transfer, with a new idempotency key. */
     public static MockHttpServletRequestBuilder transferFrom(TestUser sender) {
-        return MockMvcRequestBuilders.post("/transfers/{id}", sender.id).header("Idempotency-Key", UUID.randomUUID());
+        return MockMvcRequestBuilders.post("/api/transfers/{id}", sender.id).header("Idempotency-Key", UUID.randomUUID());
     }
 
     public class TestUser {

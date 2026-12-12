@@ -29,9 +29,10 @@ public class ReservationService {
     public Reservation createReservation(Long accountId,Long houseId, ReservationDto reservationDto)  {
         log.info("Reservation: start creation");
         Account account = accountRepository.findById(accountId).orElseThrow(() -> notFound("Account"));
-        House house = houseRepository.findById(houseId).orElseThrow(() -> notFound("House"));
+        House house = houseRepository.findByIdForUpdate(houseId).orElseThrow(() -> notFound("House"));
         checkDates(reservationDto);
         checkIfStartDateIsNotInThePast(reservationDto.getStartDate());
+        checkIfHouseIsAvailable(houseId, reservationDto, 0L);
         log.info("Reservation: check dates done ");
         Reservation reservation = new Reservation();
         reservation.setStartDate(reservationDto.getStartDate());
@@ -49,7 +50,6 @@ public class ReservationService {
             throw badRequest("Start and end dates are required.");
         }
         checkIfDatesAreChronological(reservationDto.getStartDate(), reservationDto.getEndDate());
-        //checkIfHouseIsAvailable(startDate,endDate, house);
     }
 
     private void checkIfDatesAreChronological(LocalDate from, LocalDate to){
@@ -63,18 +63,12 @@ public class ReservationService {
         }
     }
 
-  /*  private void checkIfHouseIsAvailable(LocalDate from, LocalDate to, House house){
-        List<Reservation> reservationList = reservationRepository.findAllByHouse(house.getName());
-
-        boolean check = reservationList.stream()
-                .map(reservation -> from.isAfter(reservation.getStartDate()) && from.isBefore(reservation.getEndDate())
-                        && to.isAfter(reservation.getStartDate()) && to.isBefore(reservation.getEndDate()))
-                .anyMatch(result-> result.equals(Boolean.TRUE));
-
-        if(check){
-            throw new IllegalArgumentException("Reservation dates are overlapping") ;
+    /** The house has to be locked already. */
+    private void checkIfHouseIsAvailable(Long houseId, ReservationDto reservationDto, Long reservationId) {
+        if (reservationRepository.isTaken(houseId, reservationDto.getStartDate(), reservationDto.getEndDate(), reservationId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The house is already reserved on these dates.");
         }
-    }*/
+    }
 
     @Transactional
     public Reservation updateReservation(Long reservationId, ReservationDto reservationDto) {
@@ -83,6 +77,12 @@ public class ReservationService {
         // A stay that has already started may still be changed, as long as its start date stays the same.
         if (!reservationDto.getStartDate().equals(reservation.getStartDate())) {
             checkIfStartDateIsNotInThePast(reservationDto.getStartDate());
+        }
+        // Older reservations were saved without their house, so there is nothing to compare them with.
+        if (reservation.getHouse() != null) {
+            Long houseId = reservation.getHouse().getId();
+            houseRepository.findByIdForUpdate(houseId).orElseThrow(() -> notFound("House"));
+            checkIfHouseIsAvailable(houseId, reservationDto, reservationId);
         }
         reservation.setTotalPrice(countTheTotalPrice(reservationDto.getStartDate(), reservationDto.getEndDate(),
                 unitPrice(reservation)));

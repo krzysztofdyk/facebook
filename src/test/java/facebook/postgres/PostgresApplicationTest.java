@@ -93,7 +93,7 @@ class PostgresApplicationTest {
         user.perform(post("/api/reservations/{a}/{h}", user.id, houseId), dates).andExpect(status().isCreated());
         user.perform(transferFrom(user), Map.of("title", "t", "amount", 1, "currency", "PLN", "toAccountId", receiver.id))
                 .andExpect(status().isCreated());
-        for (String url : List.of("/api/reservations", "/transfers", "/api/accounts/" + user.login, "/api/accounts/profile/" + user.id)) {
+        for (String url : List.of("/api/reservations", "/api/transfers", "/api/accounts/" + user.login, "/api/accounts/profile/" + user.id)) {
             user.perform(get(url)).andExpect(status().isOk());
         }
         for (String url : List.of("/api/accounts", "/api/reservations", "/api/images", "/api/accounts/xlsx")) {

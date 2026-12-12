@@ -28,6 +28,7 @@ import java.util.concurrent.Future;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -109,7 +110,7 @@ class TransferIdempotencyTest {
     @Test
     void titleChangedLaterDoesNotBreakRepeating() throws Exception {
         long id = json(send(sender, key, body())).get("id").asLong();
-        sender.perform(put("/transfers/{id}", id), Map.of("title", "Renamed")).andExpect(status().isAccepted());
+        sender.perform(put("/api/transfers/{id}", id), Map.of("title", "Renamed")).andExpect(status().isAccepted());
 
         send(sender, key, body()).andExpect(status().isCreated()).andExpect(header().string("Idempotent-Replayed", "true"));
         assertTransferredOnce();
@@ -143,6 +144,16 @@ class TransferIdempotencyTest {
     }
 
     @Test
+    void oldAddressWorksAndSharesTheKey() throws Exception {
+        send(sender, key, body()).andExpect(status().isCreated());
+
+        sender.perform(post("/transfers/{id}", sender.id).header("Idempotency-Key", key), body())
+                .andExpect(status().isCreated()).andExpect(header().string("Idempotent-Replayed", "true"));
+        sender.perform(get("/transfers")).andExpect(status().isOk());
+        assertTransferredOnce();
+    }
+
+    @Test
     void differentUsersMayUseTheSameKey() throws Exception {
         send(sender, key, body()).andExpect(status().isCreated());
 
@@ -160,7 +171,7 @@ class TransferIdempotencyTest {
 
     @Test
     void keyIsRequiredAndValidated() throws Exception {
-        sender.perform(post("/transfers/{id}", sender.id), body()).andExpect(status().isBadRequest());
+        sender.perform(post("/api/transfers/{id}", sender.id), body()).andExpect(status().isBadRequest());
         for (String invalid : new String[]{"", "short", "with space in it", "x".repeat(101)}) {
             send(sender, invalid, body()).andExpect(status().isBadRequest());
         }
@@ -180,7 +191,7 @@ class TransferIdempotencyTest {
     }
 
     private ResultActions send(TestUser from, String idempotencyKey, Map<String, Object> body) throws Exception {
-        return from.perform(post("/transfers/{id}", from.id).header("Idempotency-Key", idempotencyKey), body);
+        return from.perform(post("/api/transfers/{id}", from.id).header("Idempotency-Key", idempotencyKey), body);
     }
 
     private Map<String, Object> body() {

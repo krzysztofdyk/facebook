@@ -170,7 +170,7 @@ class TransferTest {
     void senderChangesOnlyTitle() throws Exception {
         long id = createTransfer();
 
-        sender.perform(put("/transfers/{id}", id), Map.of("title", "New title"))
+        sender.perform(put("/api/transfers/{id}", id), Map.of("title", "New title"))
                 .andExpect(status().isAccepted())
                 .andExpect(jsonPath("$.title").value("New title"))
                 .andExpect(jsonPath("$.amount").value(10.00));
@@ -184,7 +184,7 @@ class TransferTest {
     void putWithAnyOtherFieldIsRejected(String field, String value) throws Exception {
         long id = createTransfer();
 
-        sender.perform(put("/transfers/{id}", id), Map.of("title", "Changed", field, value)).andExpect(status().isConflict());
+        sender.perform(put("/api/transfers/{id}", id), Map.of("title", "Changed", field, value)).andExpect(status().isConflict());
 
         Transfer transfer = transferRepository.findById(id).orElseThrow();
         assertEquals("Title", transfer.getTitle());
@@ -200,10 +200,10 @@ class TransferTest {
         long id = createTransfer();
 
         for (TestUser other : new TestUser[]{receiver, stranger, admin}) {
-            other.perform(put("/transfers/{id}", id), Map.of("title", "x")).andExpect(status().isForbidden());
+            other.perform(put("/api/transfers/{id}", id), Map.of("title", "x")).andExpect(status().isForbidden());
         }
-        sender.perform(put("/transfers/{id}", id), Map.of("title", " ")).andExpect(status().isBadRequest());
-        sender.perform(put("/transfers/{id}", id), Map.of("title", "x".repeat(256))).andExpect(status().isBadRequest());
+        sender.perform(put("/api/transfers/{id}", id), Map.of("title", " ")).andExpect(status().isBadRequest());
+        sender.perform(put("/api/transfers/{id}", id), Map.of("title", "x".repeat(256))).andExpect(status().isBadRequest());
     }
 
     @Test
@@ -211,7 +211,7 @@ class TransferTest {
         long id = createTransfer();
 
         for (TestUser user : new TestUser[]{sender, receiver, stranger, admin}) {
-            user.perform(delete("/transfers/{id}", id)).andExpect(status().isMethodNotAllowed());
+            user.perform(delete("/api/transfers/{id}", id)).andExpect(status().isMethodNotAllowed());
         }
         assertTrue(transferRepository.existsById(id));
     }
@@ -221,21 +221,21 @@ class TransferTest {
         long id = createTransfer();
 
         for (TestUser party : new TestUser[]{sender, receiver}) {
-            party.perform(get("/transfers/{id}", id)).andExpect(status().isOk());
-            party.perform(get("/transfers")).andExpect(jsonPath("$", hasSize(1)));
-            party.perform(get("/transfers?currencyName=EUR")).andExpect(jsonPath("$", hasSize(0)));
-            party.perform(get("/transfers/statistics")).andExpect(content().string("10.00"));
-            party.perform(get("/transfers/statistics/PLN")).andExpect(content().string("10.00"));
-            party.perform(get("/transfers/currency")).andExpect(jsonPath("$", contains("PLN")));
+            party.perform(get("/api/transfers/{id}", id)).andExpect(status().isOk());
+            party.perform(get("/api/transfers")).andExpect(jsonPath("$", hasSize(1)));
+            party.perform(get("/api/transfers?currencyName=EUR")).andExpect(jsonPath("$", hasSize(0)));
+            party.perform(get("/api/transfers/statistics")).andExpect(content().string("10.00"));
+            party.perform(get("/api/transfers/statistics/PLN")).andExpect(content().string("10.00"));
+            party.perform(get("/api/transfers/currency")).andExpect(jsonPath("$", contains("PLN")));
         }
-        stranger.perform(get("/transfers/{id}", id)).andExpect(status().isForbidden());
-        stranger.perform(get("/transfers")).andExpect(jsonPath("$", hasSize(0)));
-        stranger.perform(get("/transfers?currencyName=PLN")).andExpect(jsonPath("$", hasSize(0)));
-        stranger.perform(get("/transfers/statistics")).andExpect(content().string("0"));
-        stranger.perform(get("/transfers/statistics/PLN")).andExpect(content().string("0"));
-        stranger.perform(get("/transfers/currency")).andExpect(jsonPath("$", hasSize(0)));
-        admin.perform(get("/transfers/{id}", id)).andExpect(status().isOk());
-        admin.perform(get("/transfers/{id}", 999_999)).andExpect(status().isNotFound());
+        stranger.perform(get("/api/transfers/{id}", id)).andExpect(status().isForbidden());
+        stranger.perform(get("/api/transfers")).andExpect(jsonPath("$", hasSize(0)));
+        stranger.perform(get("/api/transfers?currencyName=PLN")).andExpect(jsonPath("$", hasSize(0)));
+        stranger.perform(get("/api/transfers/statistics")).andExpect(content().string("0"));
+        stranger.perform(get("/api/transfers/statistics/PLN")).andExpect(content().string("0"));
+        stranger.perform(get("/api/transfers/currency")).andExpect(jsonPath("$", hasSize(0)));
+        admin.perform(get("/api/transfers/{id}", id)).andExpect(status().isOk());
+        admin.perform(get("/api/transfers/{id}", 999_999)).andExpect(status().isNotFound());
     }
 
     private ResultActions send(TestUser from, TestUser to, String amount, String currency) throws Exception {
