@@ -31,9 +31,9 @@ public class ImageController {
 
     @PostMapping("/upload/{accountId}")
     @PreAuthorize("hasRole('ADMIN') or @access.isOwnAccount(#accountId)")
-    public void uploadFile(@RequestParam("image") MultipartFile image, @PathVariable Long accountId) throws IOException {
+    public ImageDtoResponse uploadFile(@RequestParam("image") MultipartFile image, @PathVariable Long accountId) throws IOException {
         log.info("Image upload started.");
-        imageService.uploadImage(image, accountId);
+        return imageService.uploadImage(image, accountId);
     }
 
     /** Files stored before uploads were checked may be anything, so those are only offered for download. */

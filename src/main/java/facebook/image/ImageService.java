@@ -27,7 +27,7 @@ public class ImageService {
      * An account has one image, so a new upload replaces it. The account lock keeps parallel
      * uploads from creating two rows.
      */
-    public void uploadImage(MultipartFile imageFile, Long accountId) throws IOException {
+    public ImageDtoResponse uploadImage(MultipartFile imageFile, Long accountId) throws IOException {
         byte[] content = UploadedFiles.readImage(imageFile);
         Account account = accountRepository.findByIdForUpdate(accountId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found."));
@@ -35,8 +35,9 @@ public class ImageService {
                 .orElseGet(() -> Image.builder().account(account).build());
         image.setImageByte(content);
         image.setImageName(UploadedFiles.displayName(imageFile));
-        imageRepository.save(image);
+        Image saved = imageRepository.save(image);
         log.info("Image upload finished.");
+        return new ImageDtoResponse(saved.getId(), accountId, saved.getImageName());
     }
 
     @Transactional(readOnly = true)

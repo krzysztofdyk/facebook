@@ -38,22 +38,19 @@ public class AccountController {
     }
 
     @PostMapping
-    public HttpStatus createAccount(@RequestBody AccountDto accountDto) {
-        accountService.createAccount(accountDto);
-        return HttpStatus.CREATED;
+    public AccountDtoResponse createAccount(@RequestBody AccountDto accountDto) {
+        return accountService.createAccount(accountDto);
     }
 
     @PutMapping("/{accountId}")
     @PreAuthorize("hasRole('ADMIN') or @access.isOwnAccount(#accountId)")
-    public HttpStatus updateAccount(@PathVariable Long accountId, @RequestBody AccountDto accountDto) {
-        accountService.updateAccount(accountId, accountDto);
-        return HttpStatus.ACCEPTED;
+    public AccountDtoResponse updateAccount(@PathVariable Long accountId, @RequestBody AccountDto accountDto) {
+        return accountService.updateAccount(accountId, accountDto);
     }
 
     @DeleteMapping("/{accountId}")
     @PreAuthorize("hasRole('ADMIN') or @access.isOwnAccount(#accountId)")
-    public HttpStatus deleteAccount(@PathVariable Long accountId) {
-        accountService.deleteAccount(accountId);
-        return HttpStatus.NO_CONTENT;
+    public AccountDtoResponse deleteAccount(@PathVariable Long accountId) {
+        return accountService.deleteAccount(accountId);
     }
 }

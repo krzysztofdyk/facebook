@@ -41,7 +41,7 @@ public class AccountService {
     private final AccessService accessService;
 
     @Transactional
-    public void createAccount(AccountDto accountDto) {
+    public AccountDtoResponse createAccount(AccountDto accountDto) {
         Account account = createAccountFromDto(accountDto);
         // Flushed at once: if a parallel request took the login or email, the unique constraint answers 409.
         accountRepository.saveAndFlush(account);
@@ -51,6 +51,7 @@ public class AccountService {
             throw new RuntimeException("There was some problem with sending an email.");
         }*/
         log.info("Account with ID: {} was created.", account.getId());
+        return accountMapper.mapToAccountDtoResponse(account);
     }
 
     private Account createAccountFromDto(AccountDto accountDto) {
@@ -144,7 +145,7 @@ public class AccountService {
     }
 
     @Transactional
-    public void updateAccount(Long accountId, AccountDto accountDto) {
+    public AccountDtoResponse updateAccount(Long accountId, AccountDto accountDto) {
         validateNames(accountDto);
         if (accountDto.getEmail() != null) {
             validateEmailFormat(accountDto.getEmail());
@@ -158,11 +159,12 @@ public class AccountService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found.");
         }
         log.info("Account with ID: {} was updated.", accountId);
+        return load(accountId);
     }
 
     /** Accounts are only deactivated, because transfers must keep pointing to them. */
     @Transactional
-    public void deleteAccount(Long accountId) {
+    public AccountDtoResponse deleteAccount(Long accountId) {
         if (accessService.isAdmin() && accessService.isOwnAccount(accountId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Administrators cannot deactivate themselves.");
         }
@@ -170,5 +172,10 @@ public class AccountService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found.");
         }
         log.info("Account with ID: {} was inactivated.", accountId);
+        return load(accountId);
+    }
+
+    private AccountDtoResponse load(Long accountId) {
+        return accountMapper.mapToAccountDtoResponse(accountRepository.findById(accountId).orElseThrow());
     }
 }

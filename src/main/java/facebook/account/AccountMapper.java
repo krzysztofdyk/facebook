@@ -42,7 +42,8 @@ public class AccountMapper {
     }
 
     private AccountDtoResponse mapToAccountDtoResponse(Account account, Long imageId) {
-        List<Transfer> transferList = account.getTransferList();
+        // Null for an account that was just created.
+        List<Transfer> transferList = account.getTransferList() == null ? List.of() : account.getTransferList();
         List<Long> idList = transferList.stream().map(Transfer::getId).collect(Collectors.toList());
         return AccountDtoResponse.builder()
                 .id(account.getId())

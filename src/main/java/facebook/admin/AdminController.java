@@ -1,5 +1,6 @@
 package facebook.admin;
 
+import facebook.account.AccountDtoResponse;
 import facebook.enums.AccountRole;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -18,19 +19,19 @@ public class AdminController {
 
     @PutMapping("/{accountId}/role")
     @ResponseStatus(HttpStatus.OK)
-    public void updateRole(@PathVariable Long accountId, @RequestBody AccountRole accountRole){
-        adminService.updateRole(accountId, accountRole);
+    public AccountDtoResponse updateRole(@PathVariable Long accountId, @RequestBody AccountRole accountRole){
+        return adminService.updateRole(accountId, accountRole);
     }
 
     @PutMapping("{accountId}/status")
     @ResponseStatus(HttpStatus.OK)
-    public void changeKeyStatus(@PathVariable Long accountId){
-        adminService.changeActiveStatus(accountId);
+    public AccountDtoResponse changeKeyStatus(@PathVariable Long accountId){
+        return adminService.changeActiveStatus(accountId);
     }
 
     @PutMapping("/{accountId}/balance")
     @ResponseStatus(HttpStatus.OK)
-    public void addMoney(@PathVariable Long accountId, @RequestBody MoneyDto moneyDto){
-        adminService.addMoney(accountId,moneyDto);
+    public AccountDtoResponse addMoney(@PathVariable Long accountId, @RequestBody MoneyDto moneyDto){
+        return adminService.addMoney(accountId,moneyDto);
     }
 }

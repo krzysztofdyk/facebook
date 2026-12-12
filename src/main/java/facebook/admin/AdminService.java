@@ -2,6 +2,8 @@ package facebook.admin;
 
 import facebook.access.AccessService;
 import facebook.account.Account;
+import facebook.account.AccountDtoResponse;
+import facebook.account.AccountMapper;
 import facebook.account.AccountRepository;
 import facebook.balance.BalanceOperationType;
 import facebook.balance.BalanceService;
@@ -23,10 +25,11 @@ import org.springframework.web.server.ResponseStatusException;
 public class AdminService {
 
     private final AccountRepository accountRepository;
+    private final AccountMapper accountMapper;
     private final AccessService accessService;
     private final BalanceService balanceService;
 
-    public void updateRole(Long id, AccountRole accountRole) {
+    public AccountDtoResponse updateRole(Long id, AccountRole accountRole) {
         if (accessService.isOwnAccount(id) && accountRole != AccountRole.Admin) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Administrators cannot revoke their own role.");
         }
@@ -34,9 +37,10 @@ public class AdminService {
             throw accountNotFound();
         }
         log.info("Account {} changed the role of account {} to {}.", currentId(), id, accountRole);
+        return load(id);
     }
 
-    public void changeActiveStatus(Long id) {
+    public AccountDtoResponse changeActiveStatus(Long id) {
         if (accessService.isOwnAccount(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Administrators cannot deactivate themselves.");
         }
@@ -44,9 +48,10 @@ public class AdminService {
         KeyStatus status = account.getKeyStatus() == KeyStatus.Active ? KeyStatus.Inactive : KeyStatus.Active;
         accountRepository.updateKeyStatus(id, status);
         log.info("Account {} changed the status of account {} to {}.", currentId(), id, status);
+        return load(id);
     }
 
-    public void addMoney(Long accountId, MoneyDto moneyDto) {
+    public AccountDtoResponse addMoney(Long accountId, MoneyDto moneyDto) {
         Account account = accountRepository.findByIdForUpdate(accountId).orElseThrow(AdminService::accountNotFound);
         long amount = Money.toMinor(moneyDto.getMoney(), account.getCurrency());
         if (amount == 0) {
@@ -57,6 +62,11 @@ public class AdminService {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Balance cannot drop below zero.");
         }
         log.info("Account {} adjusted the balance of account {}.", currentId(), accountId);
+        return load(accountId);
+    }
+
+    private AccountDtoResponse load(Long id) {
+        return accountMapper.mapToAccountDtoResponse(accountRepository.findById(id).orElseThrow(AdminService::accountNotFound));
     }
 
     private Long currentId() {

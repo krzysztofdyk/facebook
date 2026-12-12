@@ -27,9 +27,9 @@ public class XmlController {
     }
 
     @PostMapping("/upload")
-    public void uploadXml(@RequestParam("xml") MultipartFile xml) throws IOException {
+    public XmlDtoResponse uploadXml(@RequestParam("xml") MultipartFile xml) throws IOException {
         log.info("XML upload started.");
-        xmlService.uploadXml(xml);
+        return xmlService.uploadXml(xml);
     }
 
     @GetMapping("/download/{xmlId}")

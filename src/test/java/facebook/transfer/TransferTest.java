@@ -134,7 +134,7 @@ class TransferTest {
     void rejectsInactiveAccounts() throws Exception {
         setStatus(receiver, KeyStatus.Inactive);
         send(sender, receiver, "10", "PLN").andExpect(status().isBadRequest())
-                .andExpect(content().string("Receiver is inactive."));
+                .andExpect(jsonPath("$.message").value("Receiver is inactive."));
         setStatus(receiver, KeyStatus.Active);
         setStatus(sender, KeyStatus.Inactive);
         send(sender, receiver, "10", "PLN").andExpect(status().isUnauthorized());

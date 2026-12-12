@@ -16,9 +16,8 @@ public class HouseController {
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
-    public HttpStatus createHouse(@RequestBody HouseDto houseDto){
-        houseService.createHouse(houseDto);
-        return HttpStatus.CREATED;
+    public House createHouse(@RequestBody HouseDto houseDto){
+        return houseService.createHouse(houseDto);
     }
 
     @GetMapping
@@ -30,16 +29,14 @@ public class HouseController {
     @PutMapping("/{houseId}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.OK)
-    public HttpStatus updateHouse(@PathVariable Long houseId, @RequestBody HouseDto houseDto) {
-        houseService.updateHouse(houseId, houseDto);
-        return HttpStatus.OK;
+    public House updateHouse(@PathVariable Long houseId, @RequestBody HouseDto houseDto) {
+        return houseService.updateHouse(houseId, houseDto);
     }
 
     @DeleteMapping("/{houseId}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public HttpStatus deleteHouse(@PathVariable Long houseId) {
+    public void deleteHouse(@PathVariable Long houseId) {
         houseService.deleteHouse(houseId);
-        return HttpStatus.NO_CONTENT;
     }
 }

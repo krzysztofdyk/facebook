@@ -27,12 +27,13 @@ public class XmlService {
     private final XmlRepository xmlRepository;
     private final FileStorage fileStorage;
 
-    public void uploadXml(MultipartFile xmlFile) throws IOException {
-        xmlRepository.save(Xml.builder()
+    public XmlDtoResponse uploadXml(MultipartFile xmlFile) throws IOException {
+        Xml saved = xmlRepository.save(Xml.builder()
                 .xmlByte(UploadedFiles.readXml(xmlFile))
                 .xmlName(UploadedFiles.displayName(xmlFile))
                 .build());
         log.info("XML upload finished.");
+        return new XmlDtoResponse(saved.getId(), saved.getXmlName());
     }
 
     public GeneratedFile downloadXml(Long xmlId) {

@@ -26,7 +26,7 @@ public class ReservationService {
     private final AccountRepository accountRepository;
 
     @Transactional
-    public void createReservation(Long accountId,Long houseId, ReservationDto reservationDto)  {
+    public Reservation createReservation(Long accountId,Long houseId, ReservationDto reservationDto)  {
         log.info("Reservation: start creation");
         Account account = accountRepository.findById(accountId).orElseThrow(() -> notFound("Account"));
         House house = houseRepository.findById(houseId).orElseThrow(() -> notFound("House"));
@@ -41,6 +41,7 @@ public class ReservationService {
         reservation.setTotalPrice(countTheTotalPrice(reservationDto.getStartDate(), reservationDto.getEndDate(), house.getUnitPrice()));
         reservationRepository.save(reservation);
         log.info("Reservation: {} was done.",reservation.getId());
+        return reservation;
     }
 
     private void checkDates(ReservationDto reservationDto) {

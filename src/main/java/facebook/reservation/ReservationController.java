@@ -20,9 +20,8 @@ public class ReservationController {
     @PostMapping("/{accountId}/{houseId}")
     @PreAuthorize("hasRole('ADMIN') or @access.isOwnAccount(#accountId)")
     @ResponseStatus(HttpStatus.CREATED)
-    public HttpStatus createReservation(@PathVariable Long accountId, @PathVariable Long houseId, @RequestBody ReservationDto reservationDto){
-        reservationService.createReservation(accountId, houseId, reservationDto);
-        return HttpStatus.CREATED;
+    public ReservationDtoResponse createReservation(@PathVariable Long accountId, @PathVariable Long houseId, @RequestBody ReservationDto reservationDto){
+        return reservationService.mapEntityToDto(reservationService.createReservation(accountId, houseId, reservationDto));
     }
 
     @GetMapping
@@ -53,8 +52,7 @@ public class ReservationController {
     @DeleteMapping("/{reservationId}")
     @PreAuthorize("hasRole('ADMIN') or @access.isOwnReservation(#reservationId)")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    public HttpStatus deleteReservation(@PathVariable Long reservationId){
+    public void deleteReservation(@PathVariable Long reservationId){
         reservationService.deleteReservation(reservationId);
-        return HttpStatus.NO_CONTENT;
     }
 }
