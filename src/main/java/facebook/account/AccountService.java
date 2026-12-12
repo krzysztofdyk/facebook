@@ -9,9 +9,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import javax.persistence.EntityNotFoundException;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -107,7 +107,7 @@ public class AccountService {
 
     public AccountDtoResponse getAccount(String login) {
         Account account = accountRepository.findByLogin(login)
-                .orElseThrow(() -> new EntityNotFoundException(String.format("Account ID: %s was not found", login)));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found."));
         if (login.equals(account.getLogin())) {
             log.info("Account with ID: {} was shown.", login);
         }
@@ -118,13 +118,16 @@ public class AccountService {
         return accountRepository.getById(accountId);
     }
 
+    @Transactional
     public void updateAccount(Long accountId, AccountDto accountDto) {
-        Account account = accountRepository.getById(accountId);
-        account.setFirstName(accountDto.getFirstName());
-        account.setLastName(accountDto.getLastName());
-        account.setEmail(accountDto.getEmail());
-        account.setCity(accountDto.getCity());
-        accountRepository.save(account);
+        if (accountDto.getFirstName() == null || accountDto.getLastName() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "First and last name are required.");
+        }
+        int updated = accountRepository.updateProfile(accountId, accountDto.getFirstName(), accountDto.getLastName(),
+                accountDto.getEmail(), accountDto.getCity());
+        if (updated == 0) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found.");
+        }
         log.info("Account with ID: {} was updated.", accountId);
     }
 

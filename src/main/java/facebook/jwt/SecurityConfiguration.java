@@ -33,6 +33,7 @@ public class SecurityConfiguration {
                 .antMatchers("/authenticate").permitAll()
                 // Without this, every error response would be replaced by 401.
                 .antMatchers("/error").permitAll()
+                .antMatchers("/api/accounts/admin/**").hasRole("ADMIN")
                 .anyRequest().authenticated()
                 .and()
                 .exceptionHandling().authenticationEntryPoint(authenticationEntryPoint)

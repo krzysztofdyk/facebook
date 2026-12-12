@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import facebook.account.Account;
 import facebook.account.AccountDto;
 import facebook.account.AccountRepository;
+import facebook.enums.AccountRole;
 import facebook.support.H2IntegrationTest;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -46,11 +47,13 @@ class SensitiveDataTest {
         String login = post("/authenticate", Map.of("login", LOGIN, "password", PASSWORD));
         String token = objectMapper.readTree(login).get("jwtTokenJava").asText();
         String account = authorizedGet("/api/accounts/" + LOGIN, token);
+        assertTrue(promote(LOGIN));
         String accounts = authorizedGet("/api/accounts?isActive=true", token);
         authorizedGet("/api/houses", token + "x");
         String hash = accountRepository.findByLogin(LOGIN).orElseThrow().getPassword();
 
         assertTrue(account.contains(LOGIN + "@example.com"));
+        assertTrue(accounts.contains(LOGIN + "@example.com"));
         for (String response : new String[]{registration, failedLogin, login, account, accounts}) {
             assertFalse(response.contains("password"), "password field in response");
             assertNoSecrets(response, PASSWORD, WRONG_PASSWORD, hash);
@@ -70,6 +73,12 @@ class SensitiveDataTest {
             assertFalse(objectMapper.writeValueAsString(value).contains("password"));
             assertNoSecrets(value.toString(), PASSWORD);
         }
+    }
+
+    private boolean promote(String login) {
+        Account account = accountRepository.findByLogin(login).orElseThrow();
+        account.setAccountRole(AccountRole.Admin);
+        return accountRepository.save(account).getAccountRole() == AccountRole.Admin;
     }
 
     private static void assertNoSecrets(String text, String... secrets) {
