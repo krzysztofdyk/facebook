@@ -26,12 +26,12 @@ public class Reservation {
     private LocalDate endDate;
     private Long totalPrice;
 
-    @OneToOne
+    @ManyToOne
     @JoinColumn (name = "house_id")
     private House house;
 
     @JsonIgnore
-    @OneToOne
+    @ManyToOne
     @JoinColumn (name = "account_id")
     private Account account;
 }

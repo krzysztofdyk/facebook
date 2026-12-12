@@ -29,6 +29,6 @@ public class ReservationDtoResponse {
     @NotNull
     private Long accountId;
 
-    @NotNull
+    /** Null for older reservations, which were saved without their house. */
     private Long houseId;
 }

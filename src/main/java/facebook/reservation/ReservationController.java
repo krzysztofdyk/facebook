@@ -38,7 +38,7 @@ public class ReservationController {
     @PreAuthorize("hasRole('ADMIN') or @access.isOwnReservation(#reservationId)")
     @ResponseStatus(HttpStatus.OK)
     public ReservationDtoResponse findReservation(@PathVariable Long reservationId){
-        Reservation reservation = reservationRepository.getById(reservationId);
+        Reservation reservation = reservationService.findReservation(reservationId);
         return reservationService.mapEntityToDto(reservation);
     }
 
