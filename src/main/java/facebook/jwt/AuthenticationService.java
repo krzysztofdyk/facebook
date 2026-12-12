@@ -44,7 +44,6 @@ public class AuthenticationService {
         log.info("Authentication: end");
         Account account = accountRepository.findByLogin(userDetails.getUsername()).orElseThrow();
         log.info("Login: " + userDetails.getUsername());
-        log.info("Token: " + token);
         return new JwtResponse(String.valueOf(account.getId()), userDetails.getUsername(), token);
     }
 }

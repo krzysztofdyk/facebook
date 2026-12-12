@@ -1,5 +1,6 @@
 package facebook.account;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.sun.istack.NotNull;
 import facebook.enums.AccountRole;
 import facebook.enums.AccountStatus;
@@ -10,6 +11,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.userdetails.UserDetails;
 
@@ -30,6 +32,8 @@ public class Account implements UserDetails {
 
     private String login;
 
+    @JsonIgnore
+    @ToString.Exclude
     private String password;
 
     @Enumerated()

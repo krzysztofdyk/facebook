@@ -1,8 +1,10 @@
 package facebook.account;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.sun.istack.NotNull;
 import lombok.Builder;
 import lombok.Data;
+import lombok.ToString;
 
 
 @Data
@@ -16,5 +18,7 @@ public class AccountDto {
     private String email;
     private String city;
     private String login;
+    @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+    @ToString.Exclude
     private String password;
 }
