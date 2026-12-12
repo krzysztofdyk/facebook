@@ -1,5 +1,6 @@
 package facebook.account;
 
+import facebook.enums.AccountRole;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -7,7 +8,10 @@ import java.util.Optional;
 
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long> {
+
     Optional<Account> findByLogin(String login);
 
-    //void deleteAllByToken(String token);
+    boolean existsByLogin(String login);
+
+    boolean existsByAccountRole(AccountRole accountRole);
 }
