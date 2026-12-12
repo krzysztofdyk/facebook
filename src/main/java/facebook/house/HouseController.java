@@ -2,6 +2,7 @@ package facebook.house;
 
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 
@@ -13,6 +14,7 @@ public class HouseController {
     private final HouseService houseService;
 
     @PostMapping
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
     public HttpStatus createHouse(@RequestBody HouseDto houseDto){
         houseService.createHouse(houseDto);
@@ -26,6 +28,7 @@ public class HouseController {
     }
 
     @PutMapping("/{houseId}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.OK)
     public HttpStatus updateHouse(@PathVariable Long houseId, @RequestBody HouseDto houseDto) {
         houseService.updateHouse(houseId, houseDto);
@@ -33,6 +36,7 @@ public class HouseController {
     }
 
     @DeleteMapping("/{houseId}")
+    @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public HttpStatus deleteHouse(@PathVariable Long houseId) {
         houseService.deleteHouse(houseId);
