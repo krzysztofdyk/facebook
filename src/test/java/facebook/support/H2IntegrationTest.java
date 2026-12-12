@@ -24,7 +24,7 @@ import java.lang.annotation.Target;
         "spring.datasource.url=jdbc:h2:mem:facebook-test;DB_CLOSE_DELAY=-1",
         "spring.datasource.driver-class-name=org.h2.Driver",
         "spring.datasource.username=sa",
-        "spring.datasource.password="
+        "spring.datasource.password=test"
 })
 public @interface H2IntegrationTest {
 }

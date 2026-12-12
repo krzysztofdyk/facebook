@@ -1,9 +1,7 @@
 package facebook.email;
 
-import lombok.AllArgsConstructor;
-import lombok.Data;
-import lombok.NoArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import javax.mail.*;
@@ -13,11 +11,16 @@ import java.util.Properties;
 
 @Slf4j // Logs
 @Service
-@Data
 public class EmailService {
 
-    private static final String SENDER = "mariusz.kowalski5000@gmail.com";
-    private static final String SENDER_PASSWORD = "shcmhqpukutgaulz";
+    private final String sender;
+    private final String senderPassword;
+
+    public EmailService(@Value("${spring.mail.username}") String sender,
+                        @Value("${spring.mail.password}") String senderPassword) {
+        this.sender = sender;
+        this.senderPassword = senderPassword;
+    }
 
     public void sendEmail(String receiver, String title, String body) throws Exception {
         log.info("EMAIL SENDING: start.");
@@ -32,14 +35,14 @@ public class EmailService {
         Authenticator authenticator = new Authenticator() {
             @Override
             protected PasswordAuthentication getPasswordAuthentication() {
-                return new PasswordAuthentication(SENDER, SENDER_PASSWORD);
+                return new PasswordAuthentication(sender, senderPassword);
             }};
 
         Session session = Session.getInstance(properties,authenticator);
 
         EmailBody emailBody = new EmailBody();
         emailBody.setSession(session);
-        emailBody.setSender(SENDER);
+        emailBody.setSender(sender);
         emailBody.setReceiver(receiver);
         emailBody.setTitle(title);
         emailBody.setBody(body);
