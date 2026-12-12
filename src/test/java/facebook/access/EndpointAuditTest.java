@@ -26,7 +26,6 @@ class EndpointAuditTest {
     private static final String OWN_RESERVATION = ADMIN + " or @access.isOwnReservation(#reservationId)";
     private static final String PUBLIC = "public";
     private static final String LOGGED_IN = "any logged-in user, no private data of others";
-    private static final String STAGE_2B = "NOT SECURED YET: transfers are stage 2B";
 
     private static final Map<String, String> RULES = new TreeMap<>(Map.ofEntries(
             Map.entry("POST /authenticate", PUBLIC),
@@ -59,14 +58,14 @@ class EndpointAuditTest {
             Map.entry("POST /api/xml/upload", ADMIN),
             Map.entry("GET /api/xml/download/{xmlId}", ADMIN),
             Map.entry("GET /api/xml/json/{xmlId}", ADMIN),
-            Map.entry("GET /transfers", STAGE_2B),
-            Map.entry("GET /transfers/{transferId}", STAGE_2B),
-            Map.entry("POST /transfers/{senderId}", STAGE_2B),
-            Map.entry("PUT /transfers/{transferId}", STAGE_2B),
-            Map.entry("DELETE /transfers/{transferId}", STAGE_2B),
-            Map.entry("GET /transfers/statistics", STAGE_2B),
-            Map.entry("GET /transfers/statistics/{currencyName}", STAGE_2B),
-            Map.entry("GET /transfers/currency", STAGE_2B)
+            // the four lists and statistics below cover only transfers visible to the user
+            Map.entry("GET /transfers", LOGGED_IN),
+            Map.entry("GET /transfers/{transferId}", ADMIN + " or @access.isTransferParty(#transferId)"),
+            Map.entry("POST /transfers/{senderId}", "@access.isOwnAccount(#senderId)"),
+            Map.entry("PUT /transfers/{transferId}", "@access.isTransferSender(#transferId)"),
+            Map.entry("GET /transfers/statistics", LOGGED_IN),
+            Map.entry("GET /transfers/statistics/{currencyName}", LOGGED_IN),
+            Map.entry("GET /transfers/currency", LOGGED_IN)
     ));
 
     @Autowired
@@ -96,7 +95,7 @@ class EndpointAuditTest {
         if (rule != null) {
             return rule.value();
         }
-        boolean needsNoAnnotation = PUBLIC.equals(declared) || LOGGED_IN.equals(declared) || STAGE_2B.equals(declared);
+        boolean needsNoAnnotation = PUBLIC.equals(declared) || LOGGED_IN.equals(declared);
         return needsNoAnnotation ? declared : "no rule";
     }
 }

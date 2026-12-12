@@ -2,6 +2,7 @@ package facebook.word;
 
 import facebook.account.Account;
 import facebook.account.AccountRepository;
+import facebook.balance.Money;
 import facebook.image.Image;
 import facebook.image.ImageRepository;
 import facebook.transfer.Transfer;
@@ -42,7 +43,7 @@ public class WordService {
             log.info("Start creating single word document for 1 transfer.");
             XWPFDocument document = new XWPFDocument();
             String header = "Transfer confirmation for transfer ID: " + transfer.getId();
-            String amountCurrency = "Amount: " + transfer.getAmount() + " " + transfer.getCurrency();
+            String amountCurrency = "Amount: " + Money.toMajor(transfer.getAmount(), transfer.getCurrency()) + " " + transfer.getCurrency();
             String sender = "Sender: " + fromAccount.getFirstName() + " " + fromAccount.getLastName();
             String receiver = "Receiver: " + toAccount.getFirstName() + " " + toAccount.getLastName();
             makeHeader(document, header);
@@ -89,7 +90,7 @@ public class WordService {
 
     private void createOneTransferBody(XWPFDocument document,Transfer transfer){
             String transferId =  "Transfer ID: " + transfer.getId();
-            String amountCurrency = "Amount: " + transfer.getAmount() + " " + transfer.getCurrency();
+            String amountCurrency = "Amount: " + Money.toMajor(transfer.getAmount(), transfer.getCurrency()) + " " + transfer.getCurrency();
             makeText(document, transferId);
             makeText(document, amountCurrency);
             timeStamp(document,transfer);

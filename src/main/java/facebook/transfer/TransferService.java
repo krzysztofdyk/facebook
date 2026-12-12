@@ -1,125 +1,185 @@
 package facebook.transfer;
 
+import facebook.access.AccessService;
 import facebook.account.Account;
 import facebook.account.AccountRepository;
+import facebook.balance.BalanceOperationType;
+import facebook.balance.BalanceService;
+import facebook.balance.Money;
 import facebook.enums.KeyStatus;
 import facebook.exeptions.ExceptionInfo;
 import facebook.exeptions.TransferException;
-import lombok.AllArgsConstructor;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.List;
-import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-@AllArgsConstructor
-@Service
 @Slf4j
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class TransferService {
+
+    private static final int MAX_TITLE_LENGTH = 255;
 
     private final TransferRepository transferRepository;
     private final AccountRepository accountRepository;
-
+    private final BalanceService balanceService;
+    private final AccessService accessService;
 
     public List<TransferDtoResponse> findAllTransfers(String currencyName) {
-        if (currencyName != null) {
-            log.info("Transfers with currency: {} were shown.", currencyName);
-            return mapDtoList(transferRepository.findByCurrency(currencyName));
-
-        } else {
-            log.info("Transfers were shown.");
-            return mapDtoList(transferRepository.findAll());
-        }
-
+        return visibleTransfers().stream()
+                .filter(transfer -> currencyName == null || currencyName.equals(transfer.getCurrency()))
+                .map(this::mapToDto)
+                .collect(Collectors.toUnmodifiableList());
     }
 
     public TransferDtoResponse findTransferById(Long transferId) {
-        log.info("Transfer with ID: {} was shown.", transferId);
-        return mapToDto(transferRepository.getById(transferId));
+        return mapToDto(getTransfer(transferId));
     }
 
-    public Transfer createTransfer(Long senderId, TransferDtoRequest transferDtoRequest) {
-        Account sender = accountRepository.getById(senderId);
-        Account receiver = accountRepository.getById(transferDtoRequest.getToAccountId());
-        checkActivityAccount(sender, receiver);
-        checkAmountTransfer(transferDtoRequest.getAmount());
-        LocalDate localDateNow = LocalDate.now();
-        LocalTime localTimeNow = LocalTime.now();
-        Transfer transfer = mapToEntity(transferDtoRequest, sender, localDateNow, localTimeNow);
-        setAccountBalances(sender, receiver, transferDtoRequest.getAmount());
-        transferRepository.save(transfer);
+    /**
+     * Balances, the transfer and its balance operations are saved together or not at all. Both
+     * accounts stay locked until the end, always in id order so that opposite transfers cannot deadlock.
+     */
+    @Transactional
+    public Transfer createTransfer(Long senderId, TransferDtoRequest request) {
+        Long receiverId = request.getToAccountId();
+        if (receiverId == null) {
+            throw badRequest("Receiver is required.");
+        }
+        if (receiverId.equals(senderId)) {
+            throw badRequest("Sender and receiver must be different accounts.");
+        }
+        checkTitle(request.getTitle());
+        long amount = positiveAmount(request);
+
+        boolean senderFirst = senderId < receiverId;
+        Account first = lock(senderFirst ? senderId : receiverId);
+        Account second = lock(senderFirst ? receiverId : senderId);
+        Account sender = senderFirst ? first : second;
+        Account receiver = senderFirst ? second : first;
+        checkActive(sender, "Sender is inactive.");
+        checkActive(receiver, "Receiver is inactive.");
+        checkCurrency(request.getCurrency(), sender, receiver);
+
+        Transfer transfer = transferRepository.save(Transfer.builder()
+                .title(request.getTitle())
+                .amount(amount)
+                .currency(request.getCurrency())
+                .fromAccount(sender)
+                .toAccount(receiver)
+                .localDate(LocalDate.now())
+                .localTime(LocalTime.now())
+                .build());
+        if (!balanceService.change(senderId, transfer.getCurrency(), -amount, BalanceOperationType.TRANSFER_OUT,
+                transfer.getId(), senderId)) {
+            throw new TransferException("Insufficient balance.", HttpStatus.CONFLICT);
+        }
+        balanceService.change(receiverId, transfer.getCurrency(), amount, BalanceOperationType.TRANSFER_IN,
+                transfer.getId(), senderId);
         log.info("New transfer with ID: {} was created", transfer.getId());
         return transfer;
     }
 
-    private void checkActivityAccount(Account sender, Account receiver) {
-        if (sender.getKeyStatus().equals(KeyStatus.Inactive)) {
-            throw new TransferException("Sender is inactive.", HttpStatus.BAD_REQUEST);
+    @Transactional
+    public TransferDtoResponse updateTitle(Long transferId, TransferTitleRequest request) {
+        if (!request.getForbiddenFields().isEmpty()) {
+            throw new TransferException("Only the title of a transfer can be changed.", HttpStatus.CONFLICT);
         }
-        if (receiver.getKeyStatus().equals(KeyStatus.Inactive)) {
-            throw new TransferException("Sender is inactive.", HttpStatus.BAD_REQUEST);
+        if (request.getTitle() == null || request.getTitle().isBlank()) {
+            throw badRequest("Title is required.");
+        }
+        checkTitle(request.getTitle());
+        transferRepository.updateTitle(transferId, request.getTitle());
+        log.info("Title of transfer with ID: {} was updated.", transferId);
+        return findTransferById(transferId);
+    }
+
+    /** Adds up amounts regardless of currency, as before; use the per-currency sum for real totals. */
+    public BigDecimal sumTransfers() {
+        return sum(null);
+    }
+
+    public BigDecimal sumTransfersByCurrency(String currencyName) {
+        return sum(currencyName);
+    }
+
+    public Set<String> typeOfCurrency() {
+        return visibleTransfers().stream()
+                .map(Transfer::getCurrency)
+                .collect(Collectors.toSet());
+    }
+
+    /** Administrators see all transfers, other users only those they sent or received. */
+    private List<Transfer> visibleTransfers() {
+        return accessService.isAdmin()
+                ? transferRepository.findAll()
+                : transferRepository.findAllByParty(accessService.currentAccount().getAccountId());
+    }
+
+    private BigDecimal sum(String currencyName) {
+        return findAllTransfers(currencyName).stream()
+                .map(TransferDtoResponse::getAmount)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+    }
+
+    private Transfer getTransfer(Long transferId) {
+        return transferRepository.findById(transferId)
+                .orElseThrow(() -> new TransferException(ExceptionInfo.ID_WAS_NOT_FOUND.name(), HttpStatus.NOT_FOUND));
+    }
+
+    private Account lock(Long accountId) {
+        return accountRepository.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new TransferException("Account was not found.", HttpStatus.NOT_FOUND));
+    }
+
+    private static long positiveAmount(TransferDtoRequest request) {
+        BigDecimal amount = request.getAmount();
+        if (amount != null && amount.signum() == 0) {
+            throw badRequest(ExceptionInfo.AMOUNT_WAS_PROVIDED_AS_ZERO.name());
+        }
+        if (amount != null && amount.signum() < 0) {
+            throw badRequest("Amount must be positive.");
+        }
+        return Money.toMinor(amount, request.getCurrency());
+    }
+
+    private static void checkActive(Account account, String message) {
+        if (account.getKeyStatus() != KeyStatus.Active) {
+            throw badRequest(message);
         }
     }
 
-    private void setAccountBalances(Account sender, Account receiver, Long money) {
-        Long senderBalance = sender.getBalance();
-        senderBalance = senderBalance - money;
-        Long receiverBalance = receiver.getBalance();
-        receiverBalance = receiverBalance + money;
-        sender.setBalance(senderBalance);
-        receiver.setBalance(receiverBalance);
-        accountRepository.save(sender);
-        accountRepository.save(receiver);
-    }
-
-    private void checkAmountTransfer(Long amount) {
-        if (amount == 0) {
-            throw new TransferException(ExceptionInfo.AMOUNT_WAS_PROVIDED_AS_ZERO.name(), HttpStatus.BAD_REQUEST);
+    private static void checkCurrency(String currency, Account sender, Account receiver) {
+        if (!currency.equals(sender.getCurrency()) || !currency.equals(receiver.getCurrency())) {
+            throw badRequest("Transfer currency must match the currency of both accounts.");
         }
     }
 
-    public Transfer updateTransfer(Long transferId, TransferDtoRequest transferDtoRequest) {
-        Transfer transfer = transferRepository.getById(transferId);
-        transfer.setTitle(transferDtoRequest.getTitle());
-        transfer.setAmount(transferDtoRequest.getAmount());
-        transfer.setCurrency(transferDtoRequest.getCurrency());
-        transferRepository.save(transfer);
-        log.info("Transfer with ID: {} was updated.", transferId);
-        return transfer;
+    private static void checkTitle(String title) {
+        if (title != null && title.length() > MAX_TITLE_LENGTH) {
+            throw badRequest("Title is too long.");
+        }
     }
 
-    public void deleteTransfer(Long transferId) throws TransferException {
-        transferRepository.findById(transferId).orElseThrow(() -> {
-            throw new TransferException(ExceptionInfo.ID_WAS_NOT_FOUND.name(), HttpStatus.NOT_FOUND);
-        });
-        transferRepository.deleteById(transferId);
-        log.info("Transfer with ID: {} was deleted.", transferId);
-        // return ResponseEntity.noContent().build();
+    private static TransferException badRequest(String message) {
+        return new TransferException(message, HttpStatus.BAD_REQUEST);
     }
 
-    private Transfer mapToEntity(TransferDtoRequest transferDtoRequest, Account sender, LocalDate localDate, LocalTime localTime) {
-        Account receiver = accountRepository.getById(transferDtoRequest.getToAccountId());
-        return Transfer.builder()
-                .title(transferDtoRequest.getTitle())
-                .amount(transferDtoRequest.getAmount())
-                .currency(transferDtoRequest.getCurrency())
-                .fromAccount(sender)
-                .toAccount(receiver)
-                .localDate(localDate)
-                .localTime(localTime)
-                .build();
-    }
-
-    public TransferDtoResponse mapToDto(Transfer transfer) {
+    private TransferDtoResponse mapToDto(Transfer transfer) {
         return TransferDtoResponse.builder()
                 .id(transfer.getId())
                 .title(transfer.getTitle())
-                .amount(transfer.getAmount())
+                .amount(Money.toMajor(transfer.getAmount(), transfer.getCurrency()))
                 .currency(transfer.getCurrency())
                 .fromAccountId(transfer.getFromAccount().getId())
                 .toAccountId(transfer.getToAccount().getId())
@@ -127,32 +187,4 @@ public class TransferService {
                 .localTime(transfer.getLocalTime())
                 .build();
     }
-
-    public List<TransferDtoResponse> mapDtoList(List<Transfer> transferList) {
-        return transferList.stream()
-                .map(this::mapToDto)
-                .collect(Collectors.toUnmodifiableList());
-    }
-
-    public Long sumTransfers() {
-        log.info("Get total sum finished.");
-        return transferRepository.amountQuery();
-    }
-
-    public Long sumTransfersByCurrencyQuery(String currencyName) {
-        log.info("Get sum by currency finished.");
-        return transferRepository.amountByCurrencyQuery(currencyName);
-    }
-
-    public Set<String> typeOfCurrency() {
-        List<Transfer> transfers = transferRepository.findAll();
-        return transfers.stream()
-                .map(Transfer::getCurrency)
-                .collect(Collectors.toSet());
-    }
-
-    public boolean hasTransferFilledCurrencyName(Transfer transfer) {
-        return Optional.ofNullable(transfer.getCurrency()).isEmpty();
-    }
-
 }

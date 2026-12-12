@@ -3,10 +3,12 @@ package facebook.account;
 import facebook.enums.AccountRole;
 import facebook.enums.KeyStatus;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
 
+import javax.persistence.LockModeType;
 import java.util.Optional;
 
 /**
@@ -34,8 +36,19 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     @Query("UPDATE Account a SET a.keyStatus = :status WHERE a.id = :id")
     int updateKeyStatus(Long id, KeyStatus status);
 
-    /** Adds to the current database value. A withdrawal that would end below zero changes nothing. */
+    /**
+     * Use only through BalanceService. Adds to the current database value; a withdrawal that would
+     * end below zero changes nothing.
+     */
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE Account a SET a.balance = a.balance + :amount WHERE a.id = :id AND (:amount > 0 OR a.balance + :amount >= 0)")
+    @Query("UPDATE Account a SET a.balance = COALESCE(a.balance, 0) + :amount WHERE a.id = :id AND (:amount > 0 OR COALESCE(a.balance, 0) + :amount >= 0)")
     int addToBalance(Long id, Long amount);
+
+    @Query("SELECT a.balance FROM Account a WHERE a.id = :id")
+    Long findBalance(Long id);
+
+    /** Locks the row until the end of the transaction. Lock several accounts in ascending id order. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("SELECT a FROM Account a WHERE a.id = :id")
+    Optional<Account> findByIdForUpdate(Long id);
 }

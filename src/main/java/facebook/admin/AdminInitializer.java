@@ -3,6 +3,7 @@ package facebook.admin;
 import facebook.account.Account;
 import facebook.account.AccountRepository;
 import facebook.account.AccountService;
+import facebook.balance.Money;
 import facebook.enums.AccountRole;
 import facebook.enums.AccountStatus;
 import facebook.enums.KeyStatus;
@@ -57,6 +58,7 @@ public class AdminInitializer {
                 .accountRole(AccountRole.Admin)
                 .available(true)
                 .balance(0L)
+                .currency(Money.DEFAULT_CURRENCY)
                 .build());
     }
 

@@ -3,14 +3,15 @@ package facebook.transfer;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.stereotype.Component;
+
+import java.math.BigDecimal;
 
 @NoArgsConstructor
 @AllArgsConstructor
 @Data
 public class TransferDtoRequest {
     private String title;
-    private Long amount;
+    private BigDecimal amount;
     private String currency;
     private Long toAccountId;
 }

@@ -24,7 +24,7 @@ class ProfileUpdateTest {
     @Autowired
     private PlatformTransactionManager transactionManager;
 
-    /** The profile transaction has read balance 100 before another transaction commits 150. */
+    /** The profile transaction has read balance 10_000 before another transaction commits 10_050. */
     @Test
     void keepsBalanceCommittedByAnotherTransaction() throws Exception {
         TestUser user = users.create(AccountRole.Technican);
@@ -35,7 +35,7 @@ class ProfileUpdateTest {
         profileTransaction.executeWithoutResult(status -> {
             Account stale = accountRepository.findById(user.id).orElseThrow();
             otherTransaction.executeWithoutResult(inner -> accountRepository.addToBalance(user.id, 50L));
-            assertEquals(100L, stale.getBalance());
+            assertEquals(10_000L, stale.getBalance());
 
             accountService.updateAccount(user.id, AccountDto.builder()
                     .firstName("New").lastName("Name").email("profile@example.com").city("Gdynia").build());
@@ -43,6 +43,6 @@ class ProfileUpdateTest {
 
         Account saved = users.reload(user);
         assertEquals("Gdynia", saved.getCity());
-        assertEquals(150L, saved.getBalance());
+        assertEquals(10_050L, saved.getBalance());
     }
 }

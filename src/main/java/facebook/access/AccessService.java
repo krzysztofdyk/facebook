@@ -32,6 +32,10 @@ public class AccessService {
         return transferRepository.existsByIdAndParty(transferId, currentAccount().getAccountId());
     }
 
+    public boolean isTransferSender(Long transferId) {
+        return transferRepository.existsByIdAndFromAccount_Id(transferId, currentAccount().getAccountId());
+    }
+
     public boolean isOwnReservation(Long reservationId) {
         return reservationRepository.existsByIdAndAccount_Id(reservationId, currentAccount().getAccountId());
     }

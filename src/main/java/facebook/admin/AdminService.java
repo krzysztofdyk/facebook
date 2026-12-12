@@ -3,6 +3,10 @@ package facebook.admin;
 import facebook.access.AccessService;
 import facebook.account.Account;
 import facebook.account.AccountRepository;
+import facebook.balance.BalanceOperationType;
+import facebook.balance.BalanceService;
+import facebook.balance.InvalidMoneyException;
+import facebook.balance.Money;
 import facebook.enums.AccountRole;
 import facebook.enums.KeyStatus;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +24,7 @@ public class AdminService {
 
     private final AccountRepository accountRepository;
     private final AccessService accessService;
+    private final BalanceService balanceService;
 
     public void updateRole(Long id, AccountRole accountRole) {
         if (accessService.isOwnAccount(id) && accountRole != AccountRole.Admin) {
@@ -35,24 +40,23 @@ public class AdminService {
         if (accessService.isOwnAccount(id)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Administrators cannot deactivate themselves.");
         }
-        Account account = accountRepository.findById(id).orElseThrow(AdminService::accountNotFound);
+        Account account = accountRepository.findByIdForUpdate(id).orElseThrow(AdminService::accountNotFound);
         KeyStatus status = account.getKeyStatus() == KeyStatus.Active ? KeyStatus.Inactive : KeyStatus.Active;
         accountRepository.updateKeyStatus(id, status);
         log.info("Account {} changed the status of account {} to {}.", currentId(), id, status);
     }
 
     public void addMoney(Long accountId, MoneyDto moneyDto) {
-        Long money = moneyDto.getMoney();
-        if (money == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Money is required.");
+        Account account = accountRepository.findByIdForUpdate(accountId).orElseThrow(AdminService::accountNotFound);
+        long amount = Money.toMinor(moneyDto.getMoney(), account.getCurrency());
+        if (amount == 0) {
+            throw new InvalidMoneyException("Amount cannot be zero.");
         }
-        if (accountRepository.addToBalance(accountId, money) == 0) {
-            if (!accountRepository.existsById(accountId)) {
-                throw accountNotFound();
-            }
+        if (!balanceService.change(accountId, account.getCurrency(), amount, BalanceOperationType.ADMIN_ADJUSTMENT,
+                null, currentId())) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Balance cannot drop below zero.");
         }
-        log.info("Account {} changed the balance of account {} by {}.", currentId(), accountId, money);
+        log.info("Account {} adjusted the balance of account {}.", currentId(), accountId);
     }
 
     private Long currentId() {

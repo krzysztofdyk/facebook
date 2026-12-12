@@ -2,6 +2,7 @@ package facebook.excel;
 
 import facebook.account.Account;
 import facebook.account.AccountRepository;
+import facebook.balance.Money;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.poi.ss.usermodel.Cell;
@@ -85,7 +86,7 @@ public class ExcelService {
                                 account.getLastName(),
                                 account.getEmail(),
                                 account.getCity(),
-                                account.getBalance()
+                                Money.toMajor(account.getBalance(), account.getCurrency())
         };
     }
 

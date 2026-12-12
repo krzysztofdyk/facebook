@@ -1,5 +1,7 @@
 package facebook.account;
 
+import facebook.balance.BalanceService;
+import facebook.balance.Money;
 import facebook.email.EmailService;
 import facebook.enums.AccountRole;
 import facebook.enums.AccountStatus;
@@ -12,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.regex.Matcher;
@@ -26,15 +29,19 @@ public class AccountService {
 
     // BCrypt uses only the first 72 bytes of a password.
     private static final int MAX_PASSWORD_BYTES = 72;
+    private static final BigDecimal OPENING_BALANCE = BigDecimal.valueOf(100);
 
     private final AccountRepository accountRepository;
     private final AccountMapper accountMapper;
     private final EmailService emailService;
     private final PasswordEncoder passwordEncoder;
+    private final BalanceService balanceService;
 
+    @Transactional
     public void createAccount(AccountDto accountDto) {
         Account account = createAccountFromDto(accountDto);
         accountRepository.save(account);
+        balanceService.recordOpening(account);
      /*   try {
             emailService.sendEmail("dyk.krzysztof@gmail.com", "Account for " + accountDto.getFirstName() + " " + accountDto.getLastName() + " was created.", "Your account was created.");
         } catch(Exception e){
@@ -46,6 +53,7 @@ public class AccountService {
     private Account createAccountFromDto(AccountDto accountDto) {
         validatePassword(accountDto.getPassword());
         validateEmail(accountDto.getEmail());
+        String currency = accountDto.getCurrency() == null ? Money.DEFAULT_CURRENCY : accountDto.getCurrency();
         return Account.builder()
                 .login(accountDto.getLogin())
                 .password(passwordEncoder.encode(accountDto.getPassword()))
@@ -57,7 +65,8 @@ public class AccountService {
                 .accountStatus(AccountStatus.Candidate)
                 .accountRole(AccountRole.Technican)
                 .available(true)
-                .balance(100L)
+                .balance(Money.toMinor(OPENING_BALANCE, currency))
+                .currency(currency)
                 .build();
     }
 

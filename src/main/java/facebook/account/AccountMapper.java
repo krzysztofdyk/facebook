@@ -1,5 +1,6 @@
 package facebook.account;
 
+import facebook.balance.Money;
 import facebook.transfer.Transfer;
 import lombok.Data;
 import org.springframework.stereotype.Component;
@@ -43,7 +44,8 @@ public class AccountMapper {
                 .accountStatus(account.getAccountStatus())
                 .accountRole(account.getAccountRole())
                 .available(account.getAvailable())
-                .balance(account.getBalance())
+                .balance(Money.toMajor(account.getBalance(), account.getCurrency()))
+                .currency(account.getCurrency())
                 .transferIdList(idList)
                 .build();
     }

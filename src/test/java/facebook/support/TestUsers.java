@@ -31,12 +31,17 @@ public class TestUsers {
     private final ObjectMapper objectMapper;
 
     public TestUser create(AccountRole role) throws Exception {
+        return create(role, "PLN", 10_000L);
+    }
+
+    /** Balance in minor units, for example 10_000 = 100.00 PLN. */
+    public TestUser create(AccountRole role, String currency, long balance) throws Exception {
         String login = role + "-" + UUID.randomUUID();
         Account account = accountRepository.save(Account.builder()
                 .login(login).password(passwordEncoder.encode(PASSWORD)).email(login + "@example.com")
                 .firstName("Test").lastName("User").city("Krakow")
                 .keyStatus(KeyStatus.Active).accountStatus(AccountStatus.Candidate).accountRole(role)
-                .available(true).balance(100L).build());
+                .available(true).balance(balance).currency(currency).build());
         String body = mockMvc.perform(MockMvcRequestBuilders.post("/authenticate").contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(Map.of("login", login, "password", PASSWORD))))
                 .andReturn().getResponse().getContentAsString();

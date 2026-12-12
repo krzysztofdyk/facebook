@@ -1,73 +1,61 @@
 package facebook.transfer;
 
 import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Set;
 
-@Slf4j
+/** Transfers are permanent: there is intentionally no DELETE, so it answers 405 for everyone. */
 @RestController
 @RequiredArgsConstructor
 @RequestMapping("/transfers")
 public class TransferController {
 
-    @Autowired
-    TransferService transferService;
+    private final TransferService transferService;
 
     @GetMapping
-    //@Operation(summary = "Find transfers.")
-    @ResponseStatus(HttpStatus.OK)
     public List<TransferDtoResponse> findTransfersByCurrency(@RequestParam(name = "currencyName", required = false) String currencyName) {
         return transferService.findAllTransfers(currencyName);
     }
 
     @GetMapping("/{transferId}")
-    //@Operation(summary = "Find transfer by ID.")
-    @ResponseStatus(HttpStatus.OK)
+    @PreAuthorize("hasRole('ADMIN') or @access.isTransferParty(#transferId)")
     public TransferDtoResponse findTransferById(@PathVariable(name = "transferId") Long transferId) {
         return transferService.findTransferById(transferId);
     }
 
+    /** Not even an administrator may send money from someone else's account. */
     @PostMapping("/{senderId}")
     @ResponseStatus(HttpStatus.CREATED)
-    public HttpStatus createTransfer(@PathVariable Long senderId , @RequestBody TransferDtoRequest transferDtoRequest) {
-        Transfer entity = transferService.createTransfer(senderId,transferDtoRequest);
-        //return transferService.mapDto(entity);
+    @PreAuthorize("@access.isOwnAccount(#senderId)")
+    public HttpStatus createTransfer(@PathVariable Long senderId, @RequestBody TransferDtoRequest transferDtoRequest) {
+        transferService.createTransfer(senderId, transferDtoRequest);
         return HttpStatus.CREATED;
     }
 
     @PutMapping("/{transferId}")
     @ResponseStatus(HttpStatus.ACCEPTED)
-    public TransferDtoResponse updateTransfer(@PathVariable(name = "transferId") Long transferId, @RequestBody TransferDtoRequest transferDtoRequest) {
-        Transfer transfer = transferService.updateTransfer(transferId, transferDtoRequest);
-        return transferService.mapToDto(transfer);
-    }
-
-    @DeleteMapping("/{transferId}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public HttpStatus deleteTransfer(@PathVariable Long transferId) {
-        transferService.deleteTransfer(transferId);
-        return HttpStatus.NO_CONTENT;
+    @PreAuthorize("@access.isTransferSender(#transferId)")
+    public TransferDtoResponse updateTransfer(@PathVariable(name = "transferId") Long transferId, @RequestBody TransferTitleRequest request) {
+        return transferService.updateTitle(transferId, request);
     }
 
     @GetMapping("/statistics")
-    @ResponseStatus(HttpStatus.OK)
-    public Long sumTransfers(){
+    public BigDecimal sumTransfers() {
         return transferService.sumTransfers();
     }
 
     @GetMapping("/statistics/{currencyName}")
-    @ResponseStatus(HttpStatus.OK)
-    public Long sumTransfersByCurrency(@PathVariable(name = "currencyName") String currencyName){
-        return transferService.sumTransfersByCurrencyQuery(currencyName);
+    public BigDecimal sumTransfersByCurrency(@PathVariable(name = "currencyName") String currencyName) {
+        return transferService.sumTransfersByCurrency(currencyName);
     }
 
     @GetMapping("/currency")
-    @ResponseStatus(HttpStatus.OK)
-    public Set<String> typeOfCurrency(){
+    public Set<String> typeOfCurrency() {
         return transferService.typeOfCurrency();
     }
 }

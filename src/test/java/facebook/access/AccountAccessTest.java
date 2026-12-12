@@ -62,7 +62,7 @@ class AccountAccessTest {
 
         assertEquals(role, users.reload(regular).getAccountRole());
         assertEquals(AccountRole.Technican, users.reload(other).getAccountRole());
-        assertEquals(100L, users.reload(regular).getBalance());
+        assertEquals(10_000L, users.reload(regular).getBalance());
     }
 
     @Test
@@ -79,7 +79,7 @@ class AccountAccessTest {
 
         Account account = accountRepository.findByLogin("sneaky").orElseThrow();
         assertEquals(AccountRole.Technican, account.getAccountRole());
-        assertEquals(100L, account.getBalance());
+        assertEquals(10_000L, account.getBalance());
     }
 
     @Test
@@ -113,7 +113,7 @@ class AccountAccessTest {
 
         Account account = users.reload(user);
         assertEquals("Gdynia", account.getCity());
-        assertEquals(100L, account.getBalance());
+        assertEquals(10_000L, account.getBalance());
         assertEquals(AccountRole.Technican, account.getAccountRole());
         assertEquals(user.login, account.getLogin());
         assertEquals(hash, account.getPassword());

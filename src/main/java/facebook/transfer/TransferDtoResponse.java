@@ -4,7 +4,7 @@ import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-import org.springframework.stereotype.Component;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalTime;
 
@@ -15,7 +15,7 @@ import java.time.LocalTime;
 public class TransferDtoResponse {
     private Long id;
     private String title;
-    private Long amount;
+    private BigDecimal amount;
     private String currency;
     private Long fromAccountId;
     private Long toAccountId;

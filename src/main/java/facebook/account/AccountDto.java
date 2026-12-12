@@ -21,4 +21,6 @@ public class AccountDto {
     @JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
     @ToString.Exclude
     private String password;
+    /** Optional ISO 4217 code, PLN by default. Used only at registration. */
+    private String currency;
 }

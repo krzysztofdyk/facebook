@@ -9,6 +9,7 @@ import lombok.Builder;
 import lombok.Data;
 
 import javax.persistence.*;
+import java.math.BigDecimal;
 import java.util.List;
 
 
@@ -28,6 +29,7 @@ public class AccountDtoResponse {
     @Enumerated(EnumType.STRING)
     private AccountRole accountRole;
     private Boolean available;
-    private Long balance;
+    private BigDecimal balance;
+    private String currency;
     private List<Long> transferIdList;
 }
