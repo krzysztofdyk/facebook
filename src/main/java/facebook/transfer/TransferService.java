@@ -3,6 +3,7 @@ package facebook.transfer;
 import facebook.access.AccessService;
 import facebook.account.Account;
 import facebook.account.AccountRepository;
+import facebook.account.AccountSummary;
 import facebook.balance.BalanceOperationType;
 import facebook.balance.BalanceService;
 import facebook.balance.Money;
@@ -22,6 +23,8 @@ import java.security.NoSuchAlgorithmException;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -220,8 +223,20 @@ public class TransferService {
                 .currency(transfer.getCurrency())
                 .fromAccountId(transfer.getFromAccount().getId())
                 .toAccountId(transfer.getToAccount().getId())
+                .fromAccount(AccountSummary.of(transfer.getFromAccount()))
+                .toAccount(AccountSummary.of(transfer.getToAccount()))
+                .createdAt(createdAt(transfer))
                 .localDate(transfer.getLocalDate())
                 .localTime(transfer.getLocalTime())
                 .build();
+    }
+
+    /** Date and time are stored without a zone, as the server clock showed them, and with whole seconds. */
+    private static Instant createdAt(Transfer transfer) {
+        if (transfer.getLocalDate() == null || transfer.getLocalTime() == null) {
+            return null;
+        }
+        return transfer.getLocalDate().atTime(transfer.getLocalTime()).truncatedTo(ChronoUnit.SECONDS)
+                .atZone(ZoneId.systemDefault()).toInstant();
     }
 }

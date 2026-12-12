@@ -17,6 +17,7 @@ import java.util.List;
 @Builder
 public class AccountDtoResponse {
     private Long id;
+    private String login;
     private Long imageId;
     @Enumerated(EnumType.STRING)
     private KeyStatus keyStatus;

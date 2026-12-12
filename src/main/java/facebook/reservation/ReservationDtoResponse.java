@@ -31,4 +31,7 @@ public class ReservationDtoResponse {
 
     /** Null for older reservations, which were saved without their house. */
     private Long houseId;
+    /** Null when houseId is. */
+    private String houseName;
+    private long nights;
 }

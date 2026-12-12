@@ -34,7 +34,12 @@ public class AuthenticationService {
         }
         attemptLimiter.succeeded(clientAddress, login);
         log.info("User {} logged in.", principal.getUsername());
-        return new JwtResponse(String.valueOf(principal.getAccountId()), principal.getUsername(),
-                jwtUtility.generateToken(principal));
+        String token = jwtUtility.generateToken(principal);
+        return new JwtResponse(String.valueOf(principal.getAccountId()), principal.getUsername(), token, token,
+                jwtUtility.getExpirationDateFromToken(token).toInstant(), roleOf(principal));
+    }
+
+    private static String roleOf(AccountPrincipal principal) {
+        return principal.getAuthorities().iterator().next().getAuthority().substring("ROLE_".length());
     }
 }

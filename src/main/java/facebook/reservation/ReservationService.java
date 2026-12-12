@@ -150,6 +150,8 @@ public class ReservationService {
                 .totalPrice(reservation.getTotalPrice())
                 .accountId(reservation.getAccount().getId())
                 .houseId(reservation.getHouse() == null ? null : reservation.getHouse().getId())
+                .houseName(reservation.getHouse() == null ? null : reservation.getHouse().getName())
+                .nights(ChronoUnit.DAYS.between(reservation.getStartDate(), reservation.getEndDate()))
                 .build();
     }
 

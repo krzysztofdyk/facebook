@@ -47,6 +47,7 @@ public class AccountMapper {
         List<Long> idList = transferList.stream().map(Transfer::getId).collect(Collectors.toList());
         return AccountDtoResponse.builder()
                 .id(account.getId())
+                .login(account.getLogin())
                 .imageId(imageId)
                 .keyStatus(account.getKeyStatus())
                 .firstName(account.getFirstName())

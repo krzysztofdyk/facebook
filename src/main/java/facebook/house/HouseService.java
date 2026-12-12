@@ -20,12 +20,12 @@ public class HouseService {
     private final HouseRepository houseRepository;
     private final ReservationRepository reservationRepository;
 
-    public House createHouse(HouseDto houseDto){
+    public HouseDtoResponse createHouse(HouseDto houseDto){
         validate(houseDto);
         House house = mapDtoToEntity(houseDto);
         houseRepository.save(house);
         log.info("House: {} was created.",houseDto.getName());
-        return house;
+        return HouseDtoResponse.of(house);
     }
 
     private House mapDtoToEntity(HouseDto houseDto) {
@@ -37,25 +37,10 @@ public class HouseService {
                 .build();
     }
 
-    public List<House> findAllHouses() {
+    public List<HouseDtoResponse> findAllHouses() {
         log.info("All houses were provided.");
-        return houseRepository.findAll();
+        return houseRepository.findAll().stream().map(HouseDtoResponse::of).collect(Collectors.toList());
 
-    }
-
-    public List<HouseDto> mapEntityToDtoList(List<House> houseList){
-        return houseList.stream()
-                .map(this::mapEntityToDto)
-                .collect(Collectors.toList());
-    }
-
-    private HouseDto mapEntityToDto(House house) {
-        return HouseDto.builder()
-                .name(house.getName())
-                .unitPrice(toDecimal(house.getUnitPrice()))
-                .area(toDecimal(house.getArea()))
-                .description(house.getDescription())
-                .build();
     }
 
     public void deleteHouse(Long houseId) {
@@ -67,7 +52,7 @@ public class HouseService {
         log.info("House: " + house.getName() + " was deleted.");
     }
 
-    public House updateHouse(Long houseId, HouseDto houseDto) {
+    public HouseDtoResponse updateHouse(Long houseId, HouseDto houseDto) {
         House house = findHouse(houseId);
         validate(houseDto);
         house.setName(houseDto.getName());
@@ -76,7 +61,7 @@ public class HouseService {
         house.setDescription(houseDto.getDescription());
         houseRepository.save(house);
         log.info("House: {} was updated.", house.getName());
-        return house;
+        return HouseDtoResponse.of(house);
     }
 
     private static void validate(HouseDto houseDto) {
@@ -104,10 +89,6 @@ public class HouseService {
 
     private static Long toLong(BigDecimal value) {
         return value == null ? null : value.longValueExact();
-    }
-
-    private static BigDecimal toDecimal(Long value) {
-        return value == null ? null : BigDecimal.valueOf(value);
     }
 
     private House findHouse(Long houseId) {

@@ -16,20 +16,20 @@ public class HouseController {
     @PostMapping
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.CREATED)
-    public House createHouse(@RequestBody HouseDto houseDto){
+    public HouseDtoResponse createHouse(@RequestBody HouseDto houseDto){
         return houseService.createHouse(houseDto);
     }
 
     @GetMapping
     @ResponseStatus(HttpStatus.OK)
-    public List<House> getAllHouses(){
+    public List<HouseDtoResponse> getAllHouses(){
         return houseService.findAllHouses();
     }
 
     @PutMapping("/{houseId}")
     @PreAuthorize("hasRole('ADMIN')")
     @ResponseStatus(HttpStatus.OK)
-    public House updateHouse(@PathVariable Long houseId, @RequestBody HouseDto houseDto) {
+    public HouseDtoResponse updateHouse(@PathVariable Long houseId, @RequestBody HouseDto houseDto) {
         return houseService.updateHouse(houseId, houseDto);
     }
 

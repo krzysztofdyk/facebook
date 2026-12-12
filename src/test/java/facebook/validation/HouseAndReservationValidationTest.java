@@ -24,6 +24,7 @@ import org.springframework.test.web.servlet.ResultActions;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.HashMap;
 import java.util.Map;
 
 import static facebook.support.TestUsers.transferFrom;
@@ -131,8 +132,12 @@ class HouseAndReservationValidationTest {
                 .andExpect(jsonPath("$.errors.endDate").value("End date is required."));
         user.perform(post(url).contentType(MediaType.APPLICATION_JSON).content("{\"startDate\":null,\"endDate\":\"2030-01-01\"}"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors.startDate").value("Start date is required."));
-        user.perform(post(url), Map.of("startDate", "12.05.2027", "endDate", "x")).andExpect(status().isBadRequest())
-                .andExpect(jsonPath("$.errors.startDate").value("The value has a wrong format."));
+        for (String field : new String[]{"startDate", "endDate"}) {
+            Map<String, String> body = new HashMap<>(dates(1, 2));
+            body.put(field, "12.05.2027");
+            user.perform(post(url), body).andExpect(status().isBadRequest())
+                    .andExpect(jsonPath("$.errors." + field).value("The value has a wrong format."));
+        }
         user.perform(post(url), Map.of("startDate", TODAY.toString(), "endDate", "+10000-01-01")).andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors.endDate").value("End date is too late."));
     }
