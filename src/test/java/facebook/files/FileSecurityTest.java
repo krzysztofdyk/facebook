@@ -23,6 +23,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mock.web.MockHttpServletResponse;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
@@ -56,6 +57,8 @@ class FileSecurityTest {
     private XmlRepository xmlRepository;
     @Autowired
     private AccountRepository accountRepository;
+    @Autowired
+    private TransactionTemplate transaction;
     @Value("${files.dir}")
     private String directory;
 
@@ -223,7 +226,8 @@ class FileSecurityTest {
     }
 
     private Image onlyImage() {
-        return imageRepository.findByAccount_Id(user.id).orElseThrow();
+        // PostgreSQL reads large objects only inside a transaction.
+        return transaction.execute(status -> imageRepository.findByAccount_Id(user.id).orElseThrow());
     }
 
     private Xml lastXml() {
