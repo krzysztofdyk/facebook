@@ -1,5 +1,6 @@
 package facebook.reservation;
 
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Value;
 
 import java.time.LocalDate;
@@ -8,6 +9,8 @@ import java.time.LocalDate;
 @Value
 public class ReservedDates {
 
+    @Schema(example = "2027-07-01")
     LocalDate startDate;
+    @Schema(description = "Day of departure, already free", example = "2027-07-04")
     LocalDate endDate;
 }

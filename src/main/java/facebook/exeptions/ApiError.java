@@ -1,6 +1,7 @@
 package facebook.exeptions;
 
 import com.fasterxml.jackson.annotation.JsonInclude;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Value;
 import org.springframework.http.HttpStatus;
 
@@ -11,13 +12,19 @@ import java.util.Map;
 @Value
 public class ApiError {
 
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "UTC, for example 2026-12-31T14:30:00Z")
     Instant timestamp = Instant.now();
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "HTTP code", example = "400")
     int status;
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Name of the HTTP code", example = "Bad Request")
     String error;
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Readable explanation", example = "Email is not valid.")
     String message;
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, example = "/api/accounts")
     String path;
     /** Field name and what is wrong with it. Present only when particular fields are wrong. */
     @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    @Schema(description = "Message for each wrong field. Present only when particular fields are wrong", example = "{\"email\": \"Email is not valid.\"}")
     Map<String, String> errors;
 
     public ApiError(HttpStatus status, String message, String path, Map<String, String> errors) {

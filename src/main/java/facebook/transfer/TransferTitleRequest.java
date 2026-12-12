@@ -1,6 +1,7 @@
 package facebook.transfer;
 
 import com.fasterxml.jackson.annotation.JsonAnySetter;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -12,8 +13,10 @@ import java.util.TreeSet;
 public class TransferTitleRequest {
 
     @Setter
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, maxLength = 255, example = "Rent for December")
     private String title;
 
+    @Schema(hidden = true)
     private final Set<String> forbiddenFields = new TreeSet<>();
 
     @JsonAnySetter
