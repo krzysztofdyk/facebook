@@ -1,6 +1,5 @@
 package facebook.reservation;
 
-import com.sun.istack.NotNull;
 import lombok.*;
 import java.time.LocalDate;
 
@@ -9,9 +8,7 @@ import java.time.LocalDate;
 @Data
 @Builder
 public class ReservationDto {
-    @NotNull
     private LocalDate startDate;
 
-    @NotNull
     private LocalDate endDate;
 }

@@ -1,9 +1,11 @@
 package facebook.exeptions;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
 import lombok.Value;
 import org.springframework.http.HttpStatus;
 
 import java.time.Instant;
+import java.util.Map;
 
 /** Body of every error response. ApiErrorAttributes gives the same fields to errors outside controllers. */
 @Value
@@ -14,12 +16,16 @@ public class ApiError {
     String error;
     String message;
     String path;
+    /** Field name and what is wrong with it. Present only when particular fields are wrong. */
+    @JsonInclude(JsonInclude.Include.NON_EMPTY)
+    Map<String, String> errors;
 
-    public ApiError(HttpStatus status, String message, String path) {
+    public ApiError(HttpStatus status, String message, String path, Map<String, String> errors) {
         this.status = status.value();
         this.error = status.getReasonPhrase();
         this.message = message == null ? defaultMessage(status) : message;
         this.path = path;
+        this.errors = errors;
     }
 
     /** For server errors always this text, because their own could reveal internal details. */

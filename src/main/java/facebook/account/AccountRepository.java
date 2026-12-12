@@ -29,8 +29,16 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     boolean existsByAccountRole(AccountRole accountRole);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
-    @Query("UPDATE Account a SET a.firstName = :firstName, a.lastName = :lastName, a.email = :email, a.city = :city WHERE a.id = :id")
-    int updateProfile(Long id, String firstName, String lastName, String email, String city);
+    @Query("UPDATE Account a SET a.firstName = :firstName, a.lastName = :lastName WHERE a.id = :id")
+    int updateNames(Long id, String firstName, String lastName);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Account a SET a.email = :email WHERE a.id = :id")
+    int updateEmail(Long id, String email);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Account a SET a.city = :city WHERE a.id = :id")
+    int updateCity(Long id, String city);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Account a SET a.accountRole = :role WHERE a.id = :id")

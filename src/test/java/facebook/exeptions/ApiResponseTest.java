@@ -162,7 +162,8 @@ class ApiResponseTest {
                 .andExpect(jsonPath("$.message").value(message)).andExpect(jsonPath("$.path").value(path));
         JsonNode body = json(result);
         assertDoesNotThrow(() -> Instant.parse(body.get("timestamp").asText()));
-        assertEquals(5, body.size(), body.toString());
+        // "errors" is the only optional field.
+        assertEquals(body.has("errors") ? 6 : 5, body.size(), body.toString());
         return result;
     }
 

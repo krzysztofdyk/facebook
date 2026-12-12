@@ -2,6 +2,8 @@ package facebook.reservation;
 
 import facebook.account.Account;
 import facebook.account.AccountRepository;
+import facebook.enums.KeyStatus;
+import facebook.exeptions.FieldErrors;
 import facebook.house.House;
 import facebook.house.HouseRepository;
 import lombok.AllArgsConstructor;
@@ -21,6 +23,8 @@ import java.util.stream.Collectors;
 @Slf4j
 public class ReservationService {
 
+    private static final int MAX_YEAR = 9999;
+
     private final ReservationRepository reservationRepository;
     private final HouseRepository houseRepository;
     private final AccountRepository accountRepository;
@@ -30,6 +34,7 @@ public class ReservationService {
         log.info("Reservation: start creation");
         Account account = accountRepository.findById(accountId).orElseThrow(() -> notFound("Account"));
         House house = houseRepository.findByIdForUpdate(houseId).orElseThrow(() -> notFound("House"));
+        checkIfAccountIsActive(account);
         checkDates(reservationDto);
         checkIfStartDateIsNotInThePast(reservationDto.getStartDate());
         checkIfHouseIsAvailable(houseId, reservationDto, 0L);
@@ -39,27 +44,41 @@ public class ReservationService {
         reservation.setEndDate(reservationDto.getEndDate());
         reservation.setHouse(house);
         reservation.setAccount(account);
-        reservation.setTotalPrice(countTheTotalPrice(reservationDto.getStartDate(), reservationDto.getEndDate(), house.getUnitPrice()));
+        reservation.setTotalPrice(countTheTotalPrice(reservationDto.getStartDate(), reservationDto.getEndDate(), unitPrice(house)));
         reservationRepository.save(reservation);
         log.info("Reservation: {} was done.",reservation.getId());
         return reservation;
     }
 
-    private void checkDates(ReservationDto reservationDto) {
-        if (reservationDto.getStartDate() == null || reservationDto.getEndDate() == null) {
-            throw badRequest("Start and end dates are required.");
+    /** Both at creation and at edit: the stay has at least one night. */
+    private static void checkDates(ReservationDto reservationDto) {
+        LocalDate from = reservationDto.getStartDate();
+        LocalDate to = reservationDto.getEndDate();
+        FieldErrors errors = new FieldErrors();
+        if (from == null) {
+            errors.add("startDate", "Start date is required.");
         }
-        checkIfDatesAreChronological(reservationDto.getStartDate(), reservationDto.getEndDate());
+        if (to == null) {
+            errors.add("endDate", "End date is required.");
+        } else if (from != null && !to.isAfter(from)) {
+            errors.add("endDate", "End date must be later than start date.");
+        } else if (to.getYear() > MAX_YEAR) {
+            errors.add("endDate", "End date is too late.");
+        }
+        errors.throwIfAny();
     }
 
-    private void checkIfDatesAreChronological(LocalDate from, LocalDate to){
-        if (to.isBefore(from)){
-            throw badRequest(String.format("End date: %s can't be earlier than start date: %s" , to, from ));
+    private static void checkIfAccountIsActive(Account account) {
+        if (account.getKeyStatus() != KeyStatus.Active) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The account is inactive.");
         }
     }
+
     private void checkIfStartDateIsNotInThePast(LocalDate from){
         if (from.isBefore(LocalDate.now())){
-            throw badRequest(String.format("Wrong dates, start date: %s can't be before: %s.", from, LocalDate.now()));
+            FieldErrors errors = new FieldErrors();
+            errors.add("startDate", "Start date cannot be in the past.");
+            errors.throwIfAny();
         }
     }
 
@@ -73,6 +92,7 @@ public class ReservationService {
     @Transactional
     public Reservation updateReservation(Long reservationId, ReservationDto reservationDto) {
         Reservation reservation = findReservation(reservationId);
+        checkIfAccountIsActive(reservation.getAccount());
         checkDates(reservationDto);
         // A stay that has already started may still be changed, as long as its start date stays the same.
         if (!reservationDto.getStartDate().equals(reservation.getStartDate())) {
@@ -95,13 +115,21 @@ public class ReservationService {
     /** Older reservations were saved without their house, so their price per day comes from the old total. */
     private static long unitPrice(Reservation reservation) {
         if (reservation.getHouse() != null) {
-            return reservation.getHouse().getUnitPrice();
+            return unitPrice(reservation.getHouse());
         }
         long days = ChronoUnit.DAYS.between(reservation.getStartDate(), reservation.getEndDate());
         if (days == 0) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "The price of this reservation cannot be calculated.");
         }
         return reservation.getTotalPrice() / days;
+    }
+
+    /** Houses saved before their data was checked may have no price or a negative one. */
+    private static long unitPrice(House house) {
+        if (house.getUnitPrice() == null || house.getUnitPrice() < 0) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "The house has no valid price, so it cannot be reserved.");
+        }
+        return house.getUnitPrice();
     }
 
     @Transactional
@@ -133,14 +161,14 @@ public class ReservationService {
 
     private Long countTheTotalPrice (LocalDate from,LocalDate to, long unitPrice){
         long amountOfDays = ChronoUnit.DAYS.between(from,to);
-        return amountOfDays*unitPrice;
+        try {
+            return Math.multiplyExact(amountOfDays, unitPrice);
+        } catch (ArithmeticException e) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "The total price is too large.");
+        }
     }
 
     private static ResponseStatusException notFound(String what) {
         return new ResponseStatusException(HttpStatus.NOT_FOUND, what + " was not found.");
-    }
-
-    private static ResponseStatusException badRequest(String message) {
-        return new ResponseStatusException(HttpStatus.BAD_REQUEST, message);
     }
 }

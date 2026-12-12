@@ -1,7 +1,6 @@
 package facebook.account;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
-import com.sun.istack.NotNull;
 import lombok.Builder;
 import lombok.Data;
 import lombok.ToString;
@@ -11,9 +10,7 @@ import lombok.ToString;
 @Builder
 public class AccountDto {
 
-    @NotNull
     private String firstName;
-    @NotNull
     private String lastName;
     private String email;
     private String city;

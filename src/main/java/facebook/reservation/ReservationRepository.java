@@ -16,5 +16,7 @@ public interface ReservationRepository extends JpaRepository<Reservation,Long> {
             + "AND r.startDate < :endDate AND r.endDate > :startDate")
     boolean isTaken(Long houseId, LocalDate startDate, LocalDate endDate, Long ignoredId);
 
+    boolean existsByHouse_Id(Long houseId);
+
     boolean existsByIdAndAccount_Id(Long id, Long accountId);
 }

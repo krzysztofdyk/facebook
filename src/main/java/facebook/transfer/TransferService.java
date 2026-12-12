@@ -7,7 +7,6 @@ import facebook.balance.BalanceOperationType;
 import facebook.balance.BalanceService;
 import facebook.balance.Money;
 import facebook.enums.KeyStatus;
-import facebook.exeptions.ExceptionInfo;
 import facebook.exeptions.TransferException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -163,7 +162,7 @@ public class TransferService {
 
     private Transfer getTransfer(Long transferId) {
         return transferRepository.findById(transferId)
-                .orElseThrow(() -> new TransferException(ExceptionInfo.ID_WAS_NOT_FOUND.name(), HttpStatus.NOT_FOUND));
+                .orElseThrow(() -> new TransferException("Transfer was not found.", HttpStatus.NOT_FOUND));
     }
 
     private Account lock(Long accountId) {
@@ -185,10 +184,7 @@ public class TransferService {
 
     private static long positiveAmount(TransferDtoRequest request) {
         BigDecimal amount = request.getAmount();
-        if (amount != null && amount.signum() == 0) {
-            throw badRequest(ExceptionInfo.AMOUNT_WAS_PROVIDED_AS_ZERO.name());
-        }
-        if (amount != null && amount.signum() < 0) {
+        if (amount != null && amount.signum() <= 0) {
             throw badRequest("Amount must be positive.");
         }
         return Money.toMinor(amount, request.getCurrency());

@@ -132,7 +132,7 @@ class ReservationTest {
         reserve(5, 10);
         TestUser other = users.create(AccountRole.HR);
 
-        for (int[] days : new int[][]{{5, 10}, {6, 8}, {4, 11}, {3, 6}, {9, 12}, {7, 7}}) {
+        for (int[] days : new int[][]{{5, 10}, {6, 8}, {4, 11}, {3, 6}, {9, 12}}) {
             other.perform(post("/api/reservations/{a}/{h}", other.id, houseId), dates(days[0], days[1]))
                     .andExpect(status().isConflict())
                     .andExpect(jsonPath("$.message").value("The house is already reserved on these dates."));

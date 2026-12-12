@@ -1,5 +1,7 @@
 package facebook.exeptions;
 
+import com.fasterxml.jackson.databind.JsonMappingException;
+import com.fasterxml.jackson.databind.exc.MismatchedInputException;
 import facebook.balance.InvalidMoneyException;
 import facebook.jwt.TooManyLoginAttemptsException;
 import lombok.extern.slf4j.Slf4j;
@@ -21,6 +23,9 @@ import org.springframework.web.multipart.MultipartException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.servlet.mvc.method.annotation.ResponseEntityExceptionHandler;
 
+import java.util.Map;
+import java.util.Objects;
+
 /**
  * Turns known errors into ApiError. Others are left alone on purpose: access errors belong to
  * Spring Security, and unexpected ones are logged by the server and answered by ApiErrorAttributes.
@@ -32,6 +37,11 @@ public class ExceptionHandlers extends ResponseEntityExceptionHandler {
     @ExceptionHandler(ResponseStatusException.class)
     public ResponseEntity<Object> handleStatus(ResponseStatusException exception, WebRequest request) {
         return answer(exception.getStatus(), exception.getReason(), exception.getResponseHeaders(), request);
+    }
+
+    @ExceptionHandler(InvalidFieldsException.class)
+    public ResponseEntity<Object> handleInvalidFields(InvalidFieldsException exception, WebRequest request) {
+        return answer(HttpStatus.BAD_REQUEST, exception.getReason(), exception.getErrors(), new HttpHeaders(), request);
     }
 
     @ExceptionHandler(TransferException.class)
@@ -80,17 +90,32 @@ public class ExceptionHandlers extends ResponseEntityExceptionHandler {
     protected ResponseEntity<Object> handleExceptionInternal(Exception exception, Object body, HttpHeaders headers,
                                                              HttpStatus status, WebRequest request) {
         String message = exception.getMessage();
+        Map<String, String> errors = Map.of();
         if (status.is5xxServerError()) {
             log.error("Request failed.", exception);
             message = null;
         } else if (exception instanceof HttpMessageNotReadableException) {
             message = "The request body is missing or has a wrong format.";
+            errors = wrongField(exception.getCause());
         } else if (exception instanceof MethodArgumentTypeMismatchException) {
             message = "Parameter '" + ((MethodArgumentTypeMismatchException) exception).getName() + "' has a wrong value.";
         } else if (exception instanceof TypeMismatchException) {
             message = "A parameter has a wrong value.";
         }
-        return answer(status, message, headers, request);
+        return answer(status, message, errors, headers, request);
+    }
+
+    /** A value of a wrong type, such as a text instead of a date. Its own message would reveal class names. */
+    private static Map<String, String> wrongField(Throwable cause) {
+        if (!(cause instanceof MismatchedInputException)) {
+            return Map.of();
+        }
+        return ((MismatchedInputException) cause).getPath().stream()
+                .map(JsonMappingException.Reference::getFieldName)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .map(field -> Map.of(field, "The value has a wrong format."))
+                .orElse(Map.of());
     }
 
     private static ResponseEntity<Object> answer(HttpStatus status, String message, WebRequest request) {
@@ -98,8 +123,13 @@ public class ExceptionHandlers extends ResponseEntityExceptionHandler {
     }
 
     private static ResponseEntity<Object> answer(HttpStatus status, String message, HttpHeaders headers, WebRequest request) {
+        return answer(status, message, Map.of(), headers, request);
+    }
+
+    private static ResponseEntity<Object> answer(HttpStatus status, String message, Map<String, String> errors,
+                                                 HttpHeaders headers, WebRequest request) {
         String path = ((ServletWebRequest) request).getRequest().getRequestURI();
         return ResponseEntity.status(status).headers(headers).contentType(MediaType.APPLICATION_JSON)
-                .body(new ApiError(status, message, path));
+                .body(new ApiError(status, message, path, errors));
     }
 }

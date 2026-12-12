@@ -1,11 +1,13 @@
 package facebook.account;
 
 import facebook.access.AccessService;
+import facebook.balance.InvalidMoneyException;
 import facebook.balance.Money;
 import facebook.email.EmailService;
 import facebook.enums.AccountRole;
 import facebook.enums.AccountStatus;
 import facebook.enums.KeyStatus;
+import facebook.exeptions.FieldErrors;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -27,12 +29,14 @@ import java.util.stream.Collectors;
 @Slf4j
 public class AccountService {
 
+    private static final int MIN_PASSWORD_LENGTH = 8;
     // BCrypt uses only the first 72 bytes of a password.
     private static final int MAX_PASSWORD_BYTES = 72;
     // The login is a part of URLs such as /api/accounts/{login}.
     private static final Pattern LOGIN_PATTERN = Pattern.compile("[\\p{L}\\p{N}._@+-]{3,100}");
     private static final Set<String> RESERVED_LOGINS = Set.of("me", "xlsx", "admin");
-    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9+_.-]+@([^@\\s]+)$");
+    private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9+_.-]+@([^@\\s\\p{Cntrl}]+)$");
+    private static final String INVALID_EMAIL = "Email is not valid.";
 
     private final AccountRepository accountRepository;
     private final AccountMapper accountMapper;
@@ -55,12 +59,21 @@ public class AccountService {
     }
 
     private Account createAccountFromDto(AccountDto accountDto) {
-        validatePassword(accountDto.getPassword());
-        validateNames(accountDto);
-        validateLogin(accountDto.getLogin());
-        validateEmail(accountDto.getEmail());
         String currency = accountDto.getCurrency() == null ? Money.DEFAULT_CURRENCY : accountDto.getCurrency();
-        Money.requireCurrency(currency);
+        FieldErrors errors = new FieldErrors();
+        checkLogin(errors, accountDto.getLogin());
+        checkPassword(errors, accountDto.getPassword());
+        checkNames(errors, accountDto);
+        if (!isValidEmail(accountDto.getEmail())) {
+            errors.add("email", INVALID_EMAIL);
+        }
+        errors.checkText("city", "City", accountDto.getCity());
+        checkCurrency(errors, currency);
+        errors.throwIfAny();
+        if (accountRepository.existsByLoginIgnoreCase(accountDto.getLogin())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Login is already taken.");
+        }
+        validateEmail(accountDto.getEmail());
         return Account.builder()
                 .login(accountDto.getLogin())
                 .password(passwordEncoder.encode(accountDto.getPassword()))
@@ -77,42 +90,48 @@ public class AccountService {
                 .build();
     }
 
-    private void validatePassword(String password) {
+    /** Applies only to new passwords; accounts with shorter ones can still log in. */
+    private static void checkPassword(FieldErrors errors, String password) {
         if (password == null || password.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is required.");
-        }
-        if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Password is too long.");
-        }
-    }
-
-    private static void validateNames(AccountDto accountDto) {
-        if (accountDto.getFirstName() == null || accountDto.getLastName() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "First and last name are required.");
+            errors.add("password", "Password is required.");
+        } else if (password.codePointCount(0, password.length()) < MIN_PASSWORD_LENGTH) {
+            errors.add("password", "Password must have at least " + MIN_PASSWORD_LENGTH + " characters.");
+        } else if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
+            errors.add("password", "Password is too long.");
         }
     }
 
-    private void validateLogin(String login) {
+    private static void checkNames(FieldErrors errors, AccountDto accountDto) {
+        errors.checkRequiredText("firstName", "First name", accountDto.getFirstName());
+        errors.checkRequiredText("lastName", "Last name", accountDto.getLastName());
+    }
+
+    private static void checkLogin(FieldErrors errors, String login) {
         if (login == null || !LOGIN_PATTERN.matcher(login).matches()
                 || RESERVED_LOGINS.contains(login.toLowerCase(Locale.ROOT))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Login is not allowed.");
+            errors.add("login", "Login is not allowed.");
         }
-        if (accountRepository.existsByLoginIgnoreCase(login)) {
-            throw new ResponseStatusException(HttpStatus.CONFLICT, "Login is already taken.");
+    }
+
+    private static void checkCurrency(FieldErrors errors, String currency) {
+        try {
+            Money.requireCurrency(currency);
+        } catch (InvalidMoneyException e) {
+            errors.add("currency", e.getMessage());
         }
     }
 
     public void validateEmail(String email) {
-        validateEmailFormat(email);
+        if (!isValidEmail(email)) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, INVALID_EMAIL);
+        }
         if (accountRepository.existsByEmailIgnoreCase(email)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already taken.");
         }
     }
 
-    private static void validateEmailFormat(String email) {
-        if (email == null || email.length() > 255 || !EMAIL_PATTERN.matcher(email).matches()) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Email is not valid.");
-        }
+    private static boolean isValidEmail(String email) {
+        return email != null && email.length() <= 255 && EMAIL_PATTERN.matcher(email).matches();
     }
 
     /** Emails are stored in lower case, so the unique constraint also covers different letter case. */
@@ -123,14 +142,11 @@ public class AccountService {
     @Transactional(readOnly = true)
     public List<AccountDtoResponse> getAllAccounts(Boolean isActive) {
         List<Account> accounts = accountRepository.findAll();
-        if (Boolean.TRUE.equals(isActive)) {
-            log.info("Active accounts were shown.");
-            List<Account> activeAccounts = accounts.stream()
-                    .filter(account -> account.getKeyStatus().equals(KeyStatus.Active))
-                    .collect(Collectors.toList());
-            return accountMapper.mapToAccountDtoResponseList(activeAccounts);
+        if (isActive != null) {
+            KeyStatus wanted = isActive ? KeyStatus.Active : KeyStatus.Inactive;
+            accounts = accounts.stream().filter(account -> account.getKeyStatus() == wanted).collect(Collectors.toList());
         }
-        log.info("Active and inactive accounts were shown.");
+        log.info("Accounts were shown, filter isActive: {}.", isActive);
         return accountMapper.mapToAccountDtoResponseList(accounts);
     }
 
@@ -144,19 +160,32 @@ public class AccountService {
         return accountMapper.mapToAccountDtoResponse(account);
     }
 
+    /**
+     * Changes only names, email and city; anything else in the request is ignored. A missing (or
+     * null) email or city stays as it was, and an empty city clears it. Email cannot be cleared.
+     */
     @Transactional
     public AccountDtoResponse updateAccount(Long accountId, AccountDto accountDto) {
-        validateNames(accountDto);
-        if (accountDto.getEmail() != null) {
-            validateEmailFormat(accountDto.getEmail());
-            if (accountRepository.existsByEmailIgnoreCaseAndIdNot(accountDto.getEmail(), accountId)) {
-                throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already taken.");
-            }
+        String email = accountDto.getEmail();
+        String city = accountDto.getCity();
+        FieldErrors errors = new FieldErrors();
+        checkNames(errors, accountDto);
+        if (email != null && !isValidEmail(email)) {
+            errors.add("email", INVALID_EMAIL);
         }
-        int updated = accountRepository.updateProfile(accountId, accountDto.getFirstName(), accountDto.getLastName(),
-                normalizeEmail(accountDto.getEmail()), accountDto.getCity());
-        if (updated == 0) {
+        errors.checkText("city", "City", city);
+        errors.throwIfAny();
+        if (email != null && accountRepository.existsByEmailIgnoreCaseAndIdNot(email, accountId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Email is already taken.");
+        }
+        if (accountRepository.updateNames(accountId, accountDto.getFirstName(), accountDto.getLastName()) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found.");
+        }
+        if (email != null) {
+            accountRepository.updateEmail(accountId, normalizeEmail(email));
+        }
+        if (city != null) {
+            accountRepository.updateCity(accountId, city.isBlank() ? null : city);
         }
         log.info("Account with ID: {} was updated.", accountId);
         return load(accountId);
