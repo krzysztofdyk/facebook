@@ -119,6 +119,7 @@ public class AccountService {
         return email == null ? null : email.toLowerCase(Locale.ROOT);
     }
 
+    @Transactional(readOnly = true)
     public List<AccountDtoResponse> getAllAccounts(Boolean isActive) {
         List<Account> accounts = accountRepository.findAll();
         if (Boolean.TRUE.equals(isActive)) {
@@ -132,6 +133,7 @@ public class AccountService {
         return accountMapper.mapToAccountDtoResponseList(accounts);
     }
 
+    @Transactional(readOnly = true)
     public AccountDtoResponse getAccount(String login) {
         Account account = accountRepository.findByLogin(login)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found."));

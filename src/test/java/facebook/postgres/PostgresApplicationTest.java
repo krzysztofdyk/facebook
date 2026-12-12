@@ -17,6 +17,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import javax.sql.DataSource;
 import java.sql.Connection;
 import java.sql.Statement;
+import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import static facebook.support.TestUsers.transferFrom;
@@ -48,6 +50,11 @@ class PostgresApplicationTest {
     }
 
     @Test
+    void applicationLimitsWaitingForLocks() {
+        assertEquals("10s", jdbc.queryForObject("SHOW lock_timeout", String.class));
+    }
+
+    @Test
     void transferGivesUpWhenAccountStaysLocked() throws Exception {
         TestUser sender = users.create(AccountRole.Technican);
         TestUser receiver = users.create(AccountRole.Technican);
@@ -70,6 +77,28 @@ class PostgresApplicationTest {
         upload(user);
 
         user.perform(get("/api/accounts/me")).andExpect(status().isOk());
+    }
+
+    @Test
+    void imageDoesNotBreakOtherRequests() throws Exception {
+        TestUser user = users.create(AccountRole.Technican);
+        TestUser receiver = users.create(AccountRole.Technican);
+        TestUser admin = users.create(AccountRole.Admin);
+        for (TestUser each : new TestUser[]{user, receiver, admin}) {
+            upload(each);
+        }
+        Long houseId = jdbc.queryForObject("INSERT INTO house (name, unit_price) VALUES ('H', 10) RETURNING id", Long.class);
+        Map<String, String> dates = Map.of("startDate", LocalDate.now().toString(), "endDate", LocalDate.now().plusDays(2).toString());
+
+        user.perform(post("/api/reservations/{a}/{h}", user.id, houseId), dates).andExpect(status().isCreated());
+        user.perform(transferFrom(user), Map.of("title", "t", "amount", 1, "currency", "PLN", "toAccountId", receiver.id))
+                .andExpect(status().isCreated());
+        for (String url : List.of("/api/reservations", "/transfers", "/api/accounts/" + user.login, "/api/accounts/profile/" + user.id)) {
+            user.perform(get(url)).andExpect(status().isOk());
+        }
+        for (String url : List.of("/api/accounts", "/api/reservations", "/api/images", "/api/accounts/xlsx")) {
+            admin.perform(get(url)).andExpect(status().isOk());
+        }
     }
 
     @Test

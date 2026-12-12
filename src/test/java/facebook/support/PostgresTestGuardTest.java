@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 /** Needs no database, so it also runs with the H2 tests. */
 class PostgresTestGuardTest {
 
-    private static final String PARAMETERS = "?options=-c%20lock_timeout=10000&currentSchema=public";
+    private static final String PARAMETERS = "?currentSchema=public";
 
     @Test
     void acceptsOnlyTheTestDatabase() {

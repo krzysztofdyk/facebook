@@ -28,7 +28,7 @@ public final class PostgresTestDatabase {
     private static final String DATABASE = "facebook_test";
     private static final String ADDRESS = "jdbc:postgresql://127.0.0.1:5433/" + DATABASE;
     /** The schema is the whole search path, so a table missing in it is never taken from another one. */
-    private static final String PARAMETERS = "?options=-c%20lock_timeout=10000&currentSchema=";
+    private static final String PARAMETERS = "?currentSchema=";
     private static final Pattern ALLOWED_URL = Pattern.compile(Pattern.quote(ADDRESS + PARAMETERS) + "[a-z_]+");
     private static final Path SECRETS = Paths.get(".env.postgres-test");
     private static final Path REPORT = Paths.get("target", "postgres-test-connections.txt");

@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.stereotype.Repository;
+import org.springframework.transaction.annotation.Transactional;
 
 import javax.persistence.LockModeType;
 import java.util.Optional;
@@ -18,6 +19,8 @@ import java.util.Optional;
 @Repository
 public interface AccountRepository extends JpaRepository<Account, Long> {
 
+    // Accounts are loaded with their image, which PostgreSQL reads only inside a transaction.
+    @Transactional(readOnly = true)
     Optional<Account> findByLogin(String login);
 
     boolean existsByLoginIgnoreCase(String login);
