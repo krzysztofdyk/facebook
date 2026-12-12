@@ -29,6 +29,5 @@ SELECT id, amount, currency FROM transfer WHERE amount IS NULL OR amount <= 0 OR
 SELECT LOWER(login) AS login, COUNT(*) AS accounts FROM account GROUP BY LOWER(login) HAVING COUNT(*) > 1;
 SELECT LOWER(email) AS email, COUNT(*) AS accounts FROM account GROUP BY LOWER(email) HAVING COUNT(*) > 1;
 
--- F. Accounts with more than one image. The application cannot load such accounts. Expected: no rows.
---    Choose by hand which image to keep.
+-- F. Accounts with more than one image. Not an error: the newest one is used.
 SELECT account_id, COUNT(*) AS images FROM image GROUP BY account_id HAVING COUNT(*) > 1;
