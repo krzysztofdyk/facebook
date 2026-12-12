@@ -1,5 +1,6 @@
 package facebook.house;
 
+import facebook.reservation.ReservedDates;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -24,6 +25,17 @@ public class HouseController {
     @ResponseStatus(HttpStatus.OK)
     public List<HouseDtoResponse> getAllHouses(){
         return houseService.findAllHouses();
+    }
+
+    @GetMapping("/{houseId}")
+    public HouseDtoResponse getHouse(@PathVariable Long houseId) {
+        return houseService.getHouse(houseId);
+    }
+
+    /** Current and future stays, for a calendar. */
+    @GetMapping("/{houseId}/reserved-dates")
+    public List<ReservedDates> getReservedDates(@PathVariable Long houseId) {
+        return houseService.findReservedDates(houseId);
     }
 
     @PutMapping("/{houseId}")

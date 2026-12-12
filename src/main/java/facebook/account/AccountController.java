@@ -1,6 +1,10 @@
 package facebook.account;
 
 import facebook.access.AccountPrincipal;
+import facebook.balance.BalanceOperationDtoResponse;
+import facebook.balance.BalanceService;
+import facebook.jwt.AuthenticationService;
+import facebook.jwt.PasswordChangeRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -8,6 +12,7 @@ import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import javax.servlet.http.HttpServletRequest;
 import java.util.List;
 
 @Slf4j
@@ -17,6 +22,8 @@ import java.util.List;
 public class AccountController {
 
     private final AccountService accountService;
+    private final BalanceService balanceService;
+    private final AuthenticationService authenticationService;
 
     @GetMapping
     @ResponseStatus(HttpStatus.OK)
@@ -35,6 +42,30 @@ public class AccountController {
     @PreAuthorize("hasRole('ADMIN') or @access.isOwnLogin(#accountLogin)")
     public AccountDtoResponse getAccount(@PathVariable(name = "accountLogin") String accountLogin) {
         return accountService.getAccount(accountLogin);
+    }
+
+    @GetMapping("/id/{accountId}")
+    @PreAuthorize("hasRole('ADMIN') or @access.isOwnAccount(#accountId)")
+    public AccountDtoResponse getAccountById(@PathVariable Long accountId) {
+        return accountService.getAccountById(accountId);
+    }
+
+    @GetMapping("/lookup")
+    public AccountSummary lookup(@RequestParam String login) {
+        return accountService.lookup(login);
+    }
+
+    @GetMapping("/{accountId}/balance-operations")
+    @PreAuthorize("hasRole('ADMIN') or @access.isOwnAccount(#accountId)")
+    public List<BalanceOperationDtoResponse> getBalanceOperations(@PathVariable Long accountId) {
+        return balanceService.findOperations(accountId);
+    }
+
+    @PutMapping("/me/password")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void changePassword(@AuthenticationPrincipal AccountPrincipal principal, @RequestBody PasswordChangeRequest body,
+                               HttpServletRequest request) {
+        authenticationService.changePassword(principal, body, request.getRemoteAddr());
     }
 
     @PostMapping

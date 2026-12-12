@@ -32,6 +32,11 @@ class EndpointAuditTest {
             Map.entry("POST /api/accounts", PUBLIC),
             Map.entry("GET /api/accounts", ADMIN),
             Map.entry("GET /api/accounts/me", LOGGED_IN),
+            Map.entry("PUT /api/accounts/me/password", LOGGED_IN), // always the account from the token
+            Map.entry("GET /api/accounts/lookup", LOGGED_IN), // AccountSummary only
+            Map.entry("GET /api/accounts/id/{accountId}", OWN_ACCOUNT),
+            Map.entry("GET /api/accounts/{accountId}/balance-operations", OWN_ACCOUNT),
+            Map.entry("PUT /api/accounts/admin/{accountId}/status/{status}", ADMIN),
             Map.entry("GET /api/accounts/{accountLogin}", ADMIN + " or @access.isOwnLogin(#accountLogin)"),
             Map.entry("PUT /api/accounts/{accountId}", OWN_ACCOUNT),
             Map.entry("DELETE /api/accounts/{accountId}", OWN_ACCOUNT),
@@ -43,6 +48,8 @@ class EndpointAuditTest {
             Map.entry("GET /api/accounts/accounts-history/{accountId}", OWN_ACCOUNT),
             Map.entry("GET /api/accounts/profile/{accountId}", OWN_ACCOUNT),
             Map.entry("GET /api/houses", LOGGED_IN),
+            Map.entry("GET /api/houses/{houseId}", LOGGED_IN),
+            Map.entry("GET /api/houses/{houseId}/reserved-dates", LOGGED_IN), // dates only
             Map.entry("POST /api/houses", ADMIN),
             Map.entry("PUT /api/houses/{houseId}", ADMIN),
             Map.entry("DELETE /api/houses/{houseId}", ADMIN),
@@ -60,11 +67,12 @@ class EndpointAuditTest {
             Map.entry("POST /api/xml/upload", ADMIN),
             Map.entry("GET /api/xml/download/{xmlId}", ADMIN),
             Map.entry("GET /api/xml/json/{xmlId}", ADMIN),
-            // the four lists and statistics below cover only transfers visible to the user
+            // the lists and statistics below cover only transfers visible to the user
             Map.entry("GET /api/transfers", LOGGED_IN),
             Map.entry("GET /api/transfers/{transferId}", ADMIN + " or @access.isTransferParty(#transferId)"),
             Map.entry("POST /api/transfers/{senderId}", "@access.isOwnAccount(#senderId)"),
             Map.entry("PUT /api/transfers/{transferId}", "@access.isTransferSender(#transferId)"),
+            Map.entry("GET /api/transfers/summary", LOGGED_IN),
             Map.entry("GET /api/transfers/statistics", LOGGED_IN),
             Map.entry("GET /api/transfers/statistics/{currencyName}", LOGGED_IN),
             Map.entry("GET /api/transfers/currency", LOGGED_IN)

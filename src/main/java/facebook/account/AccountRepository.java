@@ -41,6 +41,10 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     int updateCity(Long id, String city);
 
     @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("UPDATE Account a SET a.password = :password WHERE a.id = :id")
+    int updatePassword(Long id, String password);
+
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("UPDATE Account a SET a.accountRole = :role WHERE a.id = :id")
     int updateRole(Long id, AccountRole role);
 

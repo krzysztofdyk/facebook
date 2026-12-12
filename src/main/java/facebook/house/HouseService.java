@@ -2,6 +2,7 @@ package facebook.house;
 
 import facebook.exeptions.FieldErrors;
 import facebook.reservation.ReservationRepository;
+import facebook.reservation.ReservedDates;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -9,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.LocalDate;
 import java.util.List;
 import java.util.stream.Collectors;
 
@@ -41,6 +43,15 @@ public class HouseService {
         log.info("All houses were provided.");
         return houseRepository.findAll().stream().map(HouseDtoResponse::of).collect(Collectors.toList());
 
+    }
+
+    public HouseDtoResponse getHouse(Long houseId) {
+        return HouseDtoResponse.of(findHouse(houseId));
+    }
+
+    public List<ReservedDates> findReservedDates(Long houseId) {
+        findHouse(houseId);
+        return reservationRepository.findReservedDates(houseId, LocalDate.now());
     }
 
     public void deleteHouse(Long houseId) {

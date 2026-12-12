@@ -90,7 +90,7 @@ class AccountLifecycleTest {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"me", "ME", "xlsx", "admin", "ab", "a/b", "with space", "a\\b", "  "})
+    @ValueSource(strings = {"me", "ME", "xlsx", "admin", "lookup", "ab", "a/b", "with space", "a\\b", "  "})
     void forbiddenLoginsAreRejected(String login) throws Exception {
         register(login, "forbidden@example.com", "some-password").andExpect(status().isBadRequest());
     }

@@ -51,6 +51,18 @@ public class AdminService {
         return load(id);
     }
 
+    /** Unlike the switch above, repeating this request does not undo it. */
+    public AccountDtoResponse setStatus(Long id, KeyStatus status) {
+        if (accessService.isOwnAccount(id) && status != KeyStatus.Active) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Administrators cannot deactivate themselves.");
+        }
+        if (accountRepository.updateKeyStatus(id, status) == 0) {
+            throw accountNotFound();
+        }
+        log.info("Account {} set the status of account {} to {}.", currentId(), id, status);
+        return load(id);
+    }
+
     public AccountDtoResponse addMoney(Long accountId, MoneyDto moneyDto) {
         Account account = accountRepository.findByIdForUpdate(accountId).orElseThrow(AdminService::accountNotFound);
         long amount = Money.toMinor(moneyDto.getMoney(), account.getCurrency());

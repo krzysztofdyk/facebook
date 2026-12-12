@@ -34,7 +34,7 @@ public class AccountService {
     private static final int MAX_PASSWORD_BYTES = 72;
     // The login is a part of URLs such as /api/accounts/{login}.
     private static final Pattern LOGIN_PATTERN = Pattern.compile("[\\p{L}\\p{N}._@+-]{3,100}");
-    private static final Set<String> RESERVED_LOGINS = Set.of("me", "xlsx", "admin");
+    private static final Set<String> RESERVED_LOGINS = Set.of("me", "xlsx", "admin", "lookup");
     private static final Pattern EMAIL_PATTERN = Pattern.compile("^[A-Za-z0-9+_.-]+@([^@\\s\\p{Cntrl}]+)$");
     private static final String INVALID_EMAIL = "Email is not valid.";
 
@@ -62,7 +62,7 @@ public class AccountService {
         String currency = accountDto.getCurrency() == null ? Money.DEFAULT_CURRENCY : accountDto.getCurrency();
         FieldErrors errors = new FieldErrors();
         checkLogin(errors, accountDto.getLogin());
-        checkPassword(errors, accountDto.getPassword());
+        checkPassword(errors, "password", accountDto.getPassword());
         checkNames(errors, accountDto);
         if (!isValidEmail(accountDto.getEmail())) {
             errors.add("email", INVALID_EMAIL);
@@ -91,13 +91,13 @@ public class AccountService {
     }
 
     /** Applies only to new passwords; accounts with shorter ones can still log in. */
-    private static void checkPassword(FieldErrors errors, String password) {
+    public static void checkPassword(FieldErrors errors, String field, String password) {
         if (password == null || password.isBlank()) {
-            errors.add("password", "Password is required.");
+            errors.add(field, "Password is required.");
         } else if (password.codePointCount(0, password.length()) < MIN_PASSWORD_LENGTH) {
-            errors.add("password", "Password must have at least " + MIN_PASSWORD_LENGTH + " characters.");
+            errors.add(field, "Password must have at least " + MIN_PASSWORD_LENGTH + " characters.");
         } else if (password.getBytes(StandardCharsets.UTF_8).length > MAX_PASSWORD_BYTES) {
-            errors.add("password", "Password is too long.");
+            errors.add(field, "Password is too long.");
         }
     }
 
@@ -158,6 +158,24 @@ public class AccountService {
             log.info("Account with ID: {} was shown.", login);
         }
         return accountMapper.mapToAccountDtoResponse(account);
+    }
+
+    @Transactional(readOnly = true)
+    public AccountDtoResponse getAccountById(Long accountId) {
+        return accountMapper.mapToAccountDtoResponse(accountRepository.findById(accountId).orElseThrow(AccountService::notFound));
+    }
+
+    /** For choosing the receiver of a transfer. Only the exact login and only active accounts, so people cannot be browsed. */
+    @Transactional(readOnly = true)
+    public AccountSummary lookup(String login) {
+        return accountRepository.findByLogin(login)
+                .filter(account -> account.getKeyStatus() == KeyStatus.Active)
+                .map(AccountSummary::of)
+                .orElseThrow(AccountService::notFound);
+    }
+
+    private static ResponseStatusException notFound() {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found.");
     }
 
     /**

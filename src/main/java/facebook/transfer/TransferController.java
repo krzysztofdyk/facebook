@@ -62,6 +62,11 @@ public class TransferController {
         return transferService.sumTransfersByCurrency(currencyName);
     }
 
+    @GetMapping("/summary")
+    public List<CurrencySummary> summary() {
+        return transferService.summary();
+    }
+
     @GetMapping("/currency")
     public Set<String> typeOfCurrency() {
         return transferService.typeOfCurrency();

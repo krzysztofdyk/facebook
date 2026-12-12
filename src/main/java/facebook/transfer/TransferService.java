@@ -144,6 +144,14 @@ public class TransferService {
         return sum(currencyName);
     }
 
+    /** Every currency separately; covers the same transfers as the list. */
+    public List<CurrencySummary> summary() {
+        List<CurrencyTotal> totals = accessService.isAdmin()
+                ? transferRepository.sumByCurrency()
+                : transferRepository.sumByCurrencyForParty(accessService.currentAccount().getAccountId());
+        return totals.stream().map(CurrencySummary::of).collect(Collectors.toList());
+    }
+
     public Set<String> typeOfCurrency() {
         return visibleTransfers().stream()
                 .map(Transfer::getCurrency)

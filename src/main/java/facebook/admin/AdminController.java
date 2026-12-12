@@ -2,6 +2,7 @@ package facebook.admin;
 
 import facebook.account.AccountDtoResponse;
 import facebook.enums.AccountRole;
+import facebook.enums.KeyStatus;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
@@ -27,6 +28,11 @@ public class AdminController {
     @ResponseStatus(HttpStatus.OK)
     public AccountDtoResponse changeKeyStatus(@PathVariable Long accountId){
         return adminService.changeActiveStatus(accountId);
+    }
+
+    @PutMapping("/{accountId}/status/{status}")
+    public AccountDtoResponse setStatus(@PathVariable Long accountId, @PathVariable KeyStatus status) {
+        return adminService.setStatus(accountId, status);
     }
 
     @PutMapping("/{accountId}/balance")

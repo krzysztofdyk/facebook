@@ -2,11 +2,15 @@ package facebook.balance;
 
 import facebook.account.AccountRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
+import java.util.List;
+import java.util.stream.Collectors;
 
 /**
  * The only way to change a balance. Every change is an atomic update that cannot end below zero
@@ -28,6 +32,17 @@ public class BalanceService {
         }
         record(accountId, currency, amount, accountRepository.findBalance(accountId), type, transferId, performedByAccountId);
         return true;
+    }
+
+    /** Oldest first. */
+    @Transactional(readOnly = true)
+    public List<BalanceOperationDtoResponse> findOperations(Long accountId) {
+        if (!accountRepository.existsById(accountId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account was not found.");
+        }
+        return operationRepository.findAllByAccountIdOrderById(accountId).stream()
+                .map(BalanceOperationDtoResponse::of)
+                .collect(Collectors.toList());
     }
 
     private void record(Long accountId, String currency, long amount, long balanceAfter, BalanceOperationType type,
