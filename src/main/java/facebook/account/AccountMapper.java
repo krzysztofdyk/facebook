@@ -1,14 +1,20 @@
 package facebook.account;
 
+import facebook.balance.Money;
+import facebook.image.ImageDtoResponse;
+import facebook.image.ImageRepository;
 import facebook.transfer.Transfer;
 import lombok.Data;
 import org.springframework.stereotype.Component;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Collectors;
 
 @Data
 @Component
 public class AccountMapper {
+
+    private final ImageRepository imageRepository;
 
     public List<AccountDto> mapToAccountDtoList(List<Account> accounts){
         return accounts.stream().map(this::mapToAccountDto).collect(Collectors.toList());
@@ -24,17 +30,25 @@ public class AccountMapper {
     }
 
     public List<AccountDtoResponse> mapToAccountDtoResponseList(List<Account> accounts){
-        return accounts.stream().map(this::mapToAccountDtoResponse).collect(Collectors.toList());
+        Map<Long, Long> imageIds = imageRepository.findAllWithoutContent().stream()
+                .collect(Collectors.toMap(ImageDtoResponse::getAccountId, ImageDtoResponse::getId, Math::max));
+        return accounts.stream()
+                .map(account -> mapToAccountDtoResponse(account, imageIds.get(account.getId())))
+                .collect(Collectors.toList());
     }
 
-
     public AccountDtoResponse mapToAccountDtoResponse(Account account){
-        List<Transfer> transferList = account.getTransferList();
+        return mapToAccountDtoResponse(account, imageRepository.findIdByAccount(account.getId()));
+    }
+
+    private AccountDtoResponse mapToAccountDtoResponse(Account account, Long imageId) {
+        // Null for an account that was just created.
+        List<Transfer> transferList = account.getTransferList() == null ? List.of() : account.getTransferList();
         List<Long> idList = transferList.stream().map(Transfer::getId).collect(Collectors.toList());
-        Long checkImageId = account.getImage() == null ? null : account.getImage().getId();
         return AccountDtoResponse.builder()
                 .id(account.getId())
-                .imageId(checkImageId)
+                .login(account.getLogin())
+                .imageId(imageId)
                 .keyStatus(account.getKeyStatus())
                 .firstName(account.getFirstName())
                 .lastName(account.getLastName())
@@ -43,7 +57,8 @@ public class AccountMapper {
                 .accountStatus(account.getAccountStatus())
                 .accountRole(account.getAccountRole())
                 .available(account.getAvailable())
-                .balance(account.getBalance())
+                .balance(Money.toMajor(account.getBalance(), account.getCurrency()))
+                .currency(account.getCurrency())
                 .transferIdList(idList)
                 .build();
     }

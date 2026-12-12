@@ -2,25 +2,34 @@ package facebook.word;
 
 import facebook.account.Account;
 import facebook.account.AccountRepository;
+import facebook.balance.Money;
+import facebook.files.FileKind;
+import facebook.files.FileStorage;
+import facebook.files.GeneratedFile;
+import facebook.files.ImageType;
 import facebook.image.Image;
 import facebook.image.ImageRepository;
 import facebook.transfer.Transfer;
 import facebook.transfer.TransferRepository;
 import lombok.AllArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.apache.poi.openxml4j.exceptions.InvalidFormatException;
 import org.apache.poi.util.Units;
 import org.apache.poi.xwpf.usermodel.*;
+import org.apache.xmlbeans.XmlException;
+import org.apache.xmlbeans.XmlObject;
+import org.apache.xmlbeans.XmlOptions;
+import org.openxmlformats.schemas.drawingml.x2006.main.CTGraphicalObjectData;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
 
-import javax.imageio.ImageIO;
-import java.awt.image.BufferedImage;
+import javax.xml.namespace.QName;
 import java.io.*;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
-import java.util.Arrays;
-import java.util.List;
 
 @AllArgsConstructor
 @Service
@@ -28,68 +37,39 @@ import java.util.List;
 @Transactional
 public class WordService {
 
-    private final String DOWNLOAD_PATH = "D:\\";
+    private final AccountRepository accountRepository;
+    private final TransferRepository transferRepository;
+    private final ImageRepository imageRepository;
+    private final FileStorage fileStorage;
 
-    AccountRepository accountRepository;
-    TransferRepository transferRepository;
-    ImageRepository imageRepository;
-
-    public void createTransferConfirmationReport(Long transferId){
-        Transfer transfer = transferRepository.getById(transferId);
+    public GeneratedFile createTransferConfirmationReport(Long transferId) {
+        Transfer transfer = transferRepository.findById(transferId).orElseThrow(() -> notFound("Transfer"));
         Account fromAccount = transfer.getFromAccount();
         Account toAccount = transfer.getToAccount();
-        try {
-            log.info("Start creating single word document for 1 transfer.");
-            XWPFDocument document = new XWPFDocument();
-            String header = "Transfer confirmation for transfer ID: " + transfer.getId();
-            String amountCurrency = "Amount: " + transfer.getAmount() + " " + transfer.getCurrency();
-            String sender = "Sender: " + fromAccount.getFirstName() + " " + fromAccount.getLastName();
-            String receiver = "Receiver: " + toAccount.getFirstName() + " " + toAccount.getLastName();
-            makeHeader(document, header);
-            makeText(document,"");
-            makeText(document,sender );
-            makeText(document, receiver);
-            makeText(document, amountCurrency);
-            dateStamp(document,transfer);
-            timeStamp(document,transfer);
-            saveWord(document,"Transfer_confirmation_", fromAccount.getLastName());
-            log.info("End creating single word document for 1 transfer.");
-        }catch(Exception e){
-            System.out.println("Error occurred while executing: createSingleWord.");
-        }
+        XWPFDocument document = new XWPFDocument();
+        makeHeader(document, "Transfer confirmation for transfer ID: " + transfer.getId());
+        makeText(document, "");
+        makeText(document, "Sender: " + fromAccount.getFirstName() + " " + fromAccount.getLastName());
+        makeText(document, "Receiver: " + toAccount.getFirstName() + " " + toAccount.getLastName());
+        makeText(document, "Amount: " + Money.toMajor(transfer.getAmount(), transfer.getCurrency()) + " " + transfer.getCurrency());
+        dateStamp(document, transfer);
+        timeStamp(document, transfer);
+        return save(FileKind.TRANSFER_CONFIRMATION, document);
     }
 
-    public void createAllTransfersReport(Long accountId){
-        Account account = accountRepository.getById(accountId);
-        log.info("Start creating word document for 1 user.");
+    public GeneratedFile createAllTransfersReport(Long accountId) {
+        Account account = accountRepository.findById(accountId).orElseThrow(() -> notFound("Account"));
         XWPFDocument document = new XWPFDocument();
-        String header = "History of all transfers of user: " +account.getFirstName()+" "+account.getLastName();
-        makeHeader(document,header);
-        List<Transfer> transferList = account.getTransferList();
-        for (Transfer transfer : transferList) {
-            createOneTransferBody(document,transfer);
+        makeHeader(document, "History of all transfers of user: " + account.getFirstName() + " " + account.getLastName());
+        for (Transfer transfer : account.getTransferList()) {
+            createOneTransferBody(document, transfer);
         }
-        try {
-            LocalDate localDate = LocalDate.now();
-            DateTimeFormatter formatterLocalDate = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-            String stringDate = localDate.format(formatterLocalDate);
-            LocalTime localTime = LocalTime.now();
-            DateTimeFormatter formatterLocalTime = DateTimeFormatter.ofPattern("HH-mm-ss");
-            String stringTime = localTime.format(formatterLocalTime);
-            File file = new File("D:/Transfers_" + account.getLastName() + "_" + stringDate + "_" + stringTime + ".docx");
-            file.createNewFile();
-            FileOutputStream out = new FileOutputStream(file);
-            document.write(out);
-            out.close();
-            log.info("End creating word document for 1 user.");
-        } catch (Exception e){
-            System.out.println("\"Error occurred while executing: createWordByUser");
-        }
+        return save(FileKind.TRANSFER_HISTORY, document);
     }
 
     private void createOneTransferBody(XWPFDocument document,Transfer transfer){
             String transferId =  "Transfer ID: " + transfer.getId();
-            String amountCurrency = "Amount: " + transfer.getAmount() + " " + transfer.getCurrency();
+            String amountCurrency = "Amount: " + Money.toMajor(transfer.getAmount(), transfer.getCurrency()) + " " + transfer.getCurrency();
             makeText(document, transferId);
             makeText(document, amountCurrency);
             timeStamp(document,transfer);
@@ -136,51 +116,55 @@ public class WordService {
         paragraphTextRun.setText("Time: "+ stringTime);
     }
 
-    private void saveWord(XWPFDocument document,String typeName, String fileName) throws IOException {
-        LocalDate localDate = LocalDate.now();
-        DateTimeFormatter formatterLocalDate = DateTimeFormatter.ofPattern("yyyy-MM-dd");
-        String stringDate =localDate.format(formatterLocalDate);
-        LocalTime localTime = LocalTime.now();
-        DateTimeFormatter formatterLocalTime = DateTimeFormatter.ofPattern("HH-mm-ss");
-        String stringTime = localTime.format(formatterLocalTime);
-        File file = new File("D:/"+typeName+fileName+"_"+stringDate +"_"+stringTime+".docx");
-        file.createNewFile();
-        FileOutputStream out = new FileOutputStream(file);
-        document.write(out);
-        out.close();
-    }
-
-    public void createProfileByAccountId(Long accountId) {
-        try {
-        Account account = accountRepository.getById(accountId);
+    public GeneratedFile createProfileByAccountId(Long accountId) {
+        Account account = accountRepository.findById(accountId).orElseThrow(() -> notFound("Account"));
         XWPFDocument document = new XWPFDocument();
-        String header = "Profile of: " + account.getFirstName() + " " + account.getLastName();
-        makeHeader(document, header);
-        makeText(document,"");
-        String email = "Email: " + account.getEmail();
-        makeText(document,email);
-        attachPhoto(document,account);
-        saveWord(document,"Profile_", account.getLastName());
-        } catch(Exception e){
-            System.out.println("Some problem occurred while saving the profile as word file.");
+        makeHeader(document, "Profile of: " + account.getFirstName() + " " + account.getLastName());
+        makeText(document, "");
+        makeText(document, "Email: " + account.getEmail());
+        attachPhoto(document, account);
+        return save(FileKind.PROFILE, document);
+    }
+
+    /** The profile is still created when the stored photo cannot be used. */
+    private void attachPhoto(XWPFDocument document, Account account) {
+        byte[] content = imageRepository.findFirstByAccount_IdOrderByIdDesc(account.getId())
+                .map(Image::getImageByte).orElse(null);
+        ImageType type = ImageType.detect(content);
+        if (type == null) {
+            return;
+        }
+        try {
+            XWPFRun run = document.createParagraph().createRun();
+            XWPFPicture picture = run.addPicture(new ByteArrayInputStream(content),
+                    type.getWordPictureType(), "photo", Units.toEMU(450), Units.toEMU(400));
+            fillPictureElement(run, picture);
+        } catch (InvalidFormatException | IOException | XmlException e) {
+            log.warn("Photo of account {} was not added to the profile.", account.getId(), e);
         }
     }
 
-    private void attachPhoto(XWPFDocument document,Account account) {
+    /** POI 3.9 fills in only a copy of the picture element and writes an empty one, so Word shows no photo. */
+    private static void fillPictureElement(XWPFRun run, XWPFPicture picture) throws XmlException {
+        CTGraphicalObjectData data = run.getCTR().getDrawingArray(0).getInlineArray(0).getGraphic().getGraphicData();
+        String uri = data.getUri();
+        XmlOptions options = new XmlOptions().setSaveSyntheticDocumentElement(new QName(uri, "pic"));
+        data.set(XmlObject.Factory.parse(picture.getCTPicture().xmlText(options)));
+        data.setUri(uri);
+    }
+
+    private GeneratedFile save(FileKind kind, XWPFDocument document) {
+        ByteArrayOutputStream output = new ByteArrayOutputStream();
         try {
-        Image image = imageRepository.getById(account.getImage().getId());
-        XWPFParagraph paragraphText = document.createParagraph();
-        XWPFRun paragraphTextRun = paragraphText.createRun();
-        ByteArrayInputStream byteArrayInputStream = new ByteArrayInputStream(image.getImageByte());
-        BufferedImage saveImage = ImageIO.read(byteArrayInputStream);
-        File file = new File(DOWNLOAD_PATH+image.getImageName());
-        ImageIO.write(saveImage, "jpg", file);
-        FileInputStream fileInputStream = new FileInputStream(file);
-        paragraphTextRun.addPicture(fileInputStream,XWPFDocument.PICTURE_TYPE_JPEG,image.getImageName(), Units.toEMU(450),Units.toEMU(400));
-        //paragraphTextRun.addPicture(byteArrayInputStream,XWPFDocument.PICTURE_TYPE_JPEG,image.getImageName(), 0,0);
+            document.write(output);
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
-        catch(Exception e){
-            System.out.println("some problems wit attaching photo");
-        }
+        log.info("Word report {} was created.", kind);
+        return fileStorage.save(kind, output.toByteArray());
+    }
+
+    private static ResponseStatusException notFound(String what) {
+        return new ResponseStatusException(HttpStatus.NOT_FOUND, what + " was not found.");
     }
 }

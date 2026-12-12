@@ -1,6 +1,6 @@
 package facebook.reservation;
 
-import com.sun.istack.NotNull;
+import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
 import java.time.LocalDate;
 
@@ -9,9 +9,9 @@ import java.time.LocalDate;
 @Data
 @Builder
 public class ReservationDto {
-    @NotNull
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Day of arrival", example = "2027-07-01")
     private LocalDate startDate;
 
-    @NotNull
+    @Schema(requiredMode = Schema.RequiredMode.REQUIRED, description = "Day of departure, later than startDate", example = "2027-07-04")
     private LocalDate endDate;
 }

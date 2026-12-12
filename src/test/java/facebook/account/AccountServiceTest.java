@@ -1,62 +1,46 @@
 package facebook.account;
 
-import org.junit.Before;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.web.context.WebApplicationContext;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-@AutoConfigureMockMvc
-@SpringBootTest
 class AccountServiceTest {
 
-    public static final String BASE_PATH = "/api/accounts";
-
     @Mock
-    AccountRepository accountRepository;
+    private AccountRepository accountRepository;
 
     @InjectMocks
-    AccountService accountService;
-
-    @Autowired
-    private MockMvc mockMvc;
-    private WebApplicationContext webApplicationContext;
-
-
-    @Before
-    public void setUp() {
-        accountService.createAccount(new AccountDto("kris", "kros", "kris@wp.pl", "Zakopane", "kris", "kris123"));
-        accountService.createAccount(new AccountDto("anna", "kros", "anns@wp.pl", "Gdynia", "anna", "anna123"));
-    }
-
-
-  /*  @AfterEach
-    public void cleanUp() {
-
-    }*/
-
-
-  /*  @Test
-    public void getAllAccountsTest() throws Exception {
-        ResultActions perform = this.mockMvc.perform(get(BASE_PATH));
-        perform.andDo(print());
-
-    }*/
+    private AccountService accountService;
 
     @Test
-    public void validateEmailTest() {
-        String email = "kris@wp.pl";
-
-        accountService.validateEmail(email);
-
+    void acceptsNewValidEmail() {
+        assertDoesNotThrow(() -> accountService.validateEmail("kris@example.com"));
     }
 
+    @Test
+    void rejectsMalformedOrMissingEmail() {
+        assertEquals(HttpStatus.BAD_REQUEST, statusFor("not-an-email"));
+        assertEquals(HttpStatus.BAD_REQUEST, statusFor(null));
+    }
 
+    @Test
+    void rejectsEmailThatAlreadyExists() {
+        when(accountRepository.existsByEmailIgnoreCase("kris@example.com")).thenReturn(true);
+
+        assertEquals(HttpStatus.CONFLICT, statusFor("kris@example.com"));
+    }
+
+    private HttpStatus statusFor(String email) {
+        return assertThrows(ResponseStatusException.class, () -> accountService.validateEmail(email)).getStatus();
+    }
 }

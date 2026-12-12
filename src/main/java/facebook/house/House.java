@@ -1,7 +1,5 @@
 package facebook.house;
 
-import com.fasterxml.jackson.annotation.JsonIgnore;
-import facebook.reservation.Reservation;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -23,8 +21,4 @@ public class House {
     private Long unitPrice;
     private Long area;
     private String description;
-
-    @JsonIgnore
-    @OneToOne (mappedBy = "house")
-    private Reservation reservation;
 }

@@ -1,31 +1,30 @@
 package facebook.jwt;
 
-import facebook.account.Account;
-import lombok.extern.slf4j.Slf4j;
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.CrossOrigin;
+import facebook.openapi.ErrorResponse;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.security.SecurityRequirements;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RestController;
 
+import javax.servlet.http.HttpServletRequest;
+
 @RestController
-@Slf4j
-//@RequestMapping("/api")
-@CrossOrigin(origins = "http://localhost:3000/", maxAge = 3600)
+@RequiredArgsConstructor
+@Tag(name = "Login")
 public class JwtController {
 
-    @Autowired
-    private AuthenticationService authenticationService;
+    private final AuthenticationService authenticationService;
 
     @PostMapping("/authenticate")
-    public JwtResponse authenticate(@RequestBody JwtRequest jwtRequest) throws Exception {
-        log.info("User {} tries to log in.", jwtRequest.getLogin());
-        return authenticationService.authenticate(jwtRequest);
-    }
-
-    @PostMapping("/logout")
-    public void logout(Account account) throws Exception {
-        log.info("User {} tries to log out.", account.getLogin());
-        //authenticationService.logout(account.getLogin());
+    @Operation(summary = "Log in", description = "Returns a token for the Authorize button and for the header `Authorization: Bearer <token>`. "
+            + "After 5 failed attempts the login is blocked for this client for up to 15 minutes; the header Retry-After says how many seconds are left.")
+    @SecurityRequirements
+    @ErrorResponse(code = 401, message = "Invalid credentials")
+    @ErrorResponse(code = 429, message = "Too many failed login attempts.")
+    public JwtResponse authenticate(@RequestBody JwtRequest jwtRequest, HttpServletRequest request) {
+        return authenticationService.authenticate(jwtRequest, request.getRemoteAddr());
     }
 }
